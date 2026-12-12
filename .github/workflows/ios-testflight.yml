@@ -1,0 +1,70 @@
+name: iOS TestFlight
+
+# Every push to development that changes the app runs the unit and integration tests and, when they
+# pass, uploads a signed build to TestFlight for internal testers. Markdown-only changes don't count.
+# Start a run by hand from the Actions tab or with `gh workflow run ios-testflight.yml --ref development`.
+# The recipe and the credential names are in fastlane/Fastfile.
+on:
+  push:
+    branches: [development]
+    paths:
+      - 'TIL/**'
+      - 'TILTests/**'
+      - 'TIL.xcodeproj/**'
+      - 'Config/**'
+      - 'fastlane/**'
+      - '!**/*.md'
+  workflow_dispatch:
+
+# Build numbers come from App Store Connect, so uploads go one at a time.
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    name: TestFlight
+    # Same runner as genai-proxy-service. Set the repository variable IOS_RUNNER (for example
+    # macos-latest) if that runner isn't shared with this repository.
+    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: ${{ vars.IOS_XCODE_PATH || '/Applications/Xcode_27.2.app' }}/Contents/Developer
+      IOS_TEST_DEVICE: ${{ vars.IOS_TEST_DEVICE || 'iPhone 18 Pro' }}
+      LANG: en_US.UTF-8
+      FASTLANE_SKIP_UPDATE_CHECK: 1
+      FASTLANE_HIDE_CHANGELOG: 1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          fastlane --version | tail -1
+
+      - name: Unit and integration tests
+        run: fastlane ios unit_tests
+
+      - name: TestFlight
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          IOS_DISTRIBUTION_CERT_P12: ${{ secrets.IOS_DISTRIBUTION_CERT_P12 }}
+          IOS_DISTRIBUTION_CERT_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERT_PASSWORD }}
+          IOS_DISTRIBUTION_CERT_ID: ${{ secrets.IOS_DISTRIBUTION_CERT_ID }}
+        run: fastlane ios beta
+
+      - name: Keep logs and test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-testflight-logs
+          path: |
+            build/logs
+            build/tests
+          if-no-files-found: ignore

@@ -1,0 +1,139 @@
+# Release recipe for TIL. Run from the repository root:
+#   fastlane ios unit_tests                      # unit and integration tests on a simulator
+#   fastlane ios unit_tests device:"iPhone 17"   # same, on a named simulator
+#   fastlane ios beta                            # signed build, uploaded to TestFlight for internal testers
+#
+# Every credential is an environment variable, set by .github/workflows/ios-testflight.yml from secrets:
+#   APP_STORE_CONNECT_API_KEY_ID / APP_STORE_CONNECT_API_ISSUER_ID / APP_STORE_CONNECT_API_KEY_P8 (base64 .p8)
+#   IOS_DISTRIBUTION_CERT_P12 (base64 .p12) / IOS_DISTRIBUTION_CERT_PASSWORD / IOS_DISTRIBUTION_CERT_ID (optional)
+
+require "base64"
+require "shellwords"
+require "tmpdir"
+
+default_platform(:ios)
+
+# Ruby code in a Fastfile runs inside fastlane/, so every path is anchored to the repository root.
+ROOT = File.expand_path("..", FastlaneCore::FastlaneFolder.path)
+PROJECT = File.join(ROOT, "TIL.xcodeproj")
+SCHEME = "TIL"
+UNIT_TEST_TARGET = "TILTests"
+APP_IDENTIFIER = "com.genflowly.til"
+APP_NAME = "TIL"
+TEAM_ID = "FQ229A9NBM"
+OUTPUT_DIR = File.join(ROOT, "build")
+KEYCHAIN = "fastlane_tmp_keychain"
+
+platform :ios do
+  desc "Unit and integration tests on a simulator. device: simulator name (default IOS_TEST_DEVICE, then iPhone 18 Pro)."
+  lane :unit_tests do |options|
+    # A named device with no OS version makes scan pick that device's newest runtime. Without a name it
+    # takes the first simulator simctl lists, which can sit on a runtime the runner no longer boots.
+    run_tests(
+      project: PROJECT,
+      scheme: SCHEME,
+      configuration: "Debug",
+      device: options[:device] || ENV["IOS_TEST_DEVICE"].to_s.strip.then { |d| d.empty? ? "iPhone 18 Pro" : d },
+      ensure_devices_found: true,
+      only_testing: [UNIT_TEST_TARGET],
+      xcargs: "CODE_SIGNING_ALLOWED=NO",
+      buildlog_path: "#{OUTPUT_DIR}/logs",
+      output_directory: "#{OUTPUT_DIR}/tests",
+      output_types: "junit",
+      result_bundle: true
+    )
+  end
+
+  desc "Signed Release build uploaded to TestFlight for internal testers. Build number = latest TestFlight build + 1."
+  lane :beta do
+    api_key = connect_api_key
+    ensure_app_record
+    build_number = latest_testflight_build_number(
+      api_key: api_key,
+      app_identifier: APP_IDENTIFIER,
+      initial_build_number: 0
+    ).to_i + 1
+    UI.message("Uploading build #{build_number}")
+    ipa = build_signed(api_key: api_key, build_number: build_number)
+    upload_to_testflight(
+      api_key: api_key,
+      ipa: ipa,
+      app_identifier: APP_IDENTIFIER,
+      distribute_external: false,
+      skip_waiting_for_build_processing: true
+    )
+  end
+
+  # Archive and export with the Apple Distribution certificate from the secrets and an App Store profile
+  # fetched (or created) through the API key. Returns the .ipa path.
+  private_lane :build_signed do |options|
+    setup_ci
+    import_certificate(
+      certificate_path: write_secret_file("distribution.p12", secret("IOS_DISTRIBUTION_CERT_P12")),
+      certificate_password: ENV["IOS_DISTRIBUTION_CERT_PASSWORD"].to_s,
+      keychain_name: KEYCHAIN,
+      keychain_password: ""
+    )
+    profile = { api_key: options[:api_key], app_identifier: APP_IDENTIFIER, readonly: false }
+    profile[:cert_id] = ENV["IOS_DISTRIBUTION_CERT_ID"] unless ENV["IOS_DISTRIBUTION_CERT_ID"].to_s.strip.empty?
+    get_provisioning_profile(**profile)
+    profile_name = lane_context[SharedValues::SIGH_NAME]
+
+    # The archive builds only the app target (the project has no packages), so manual signing can go in
+    # as build settings and project.pbxproj stays untouched.
+    signing = [
+      "CODE_SIGN_STYLE=Manual",
+      "DEVELOPMENT_TEAM=#{TEAM_ID}",
+      "CODE_SIGN_IDENTITY=#{Shellwords.escape('Apple Distribution')}",
+      "PROVISIONING_PROFILE_SPECIFIER=#{Shellwords.escape(profile_name)}",
+      "CURRENT_PROJECT_VERSION=#{options[:build_number]}"
+    ].join(" ")
+    build_app(
+      project: PROJECT,
+      scheme: SCHEME,
+      configuration: "Release",
+      output_directory: OUTPUT_DIR,
+      output_name: "TIL.ipa",
+      buildlog_path: "#{OUTPUT_DIR}/logs",
+      export_method: "app-store",
+      export_team_id: TEAM_ID,
+      export_options: {
+        signingStyle: "manual",
+        provisioningProfiles: { APP_IDENTIFIER => profile_name }
+      },
+      xcargs: signing
+    )
+  end
+end
+
+def connect_api_key
+  app_store_connect_api_key(
+    key_id: secret("APP_STORE_CONNECT_API_KEY_ID"),
+    issuer_id: secret("APP_STORE_CONNECT_API_ISSUER_ID"),
+    key_content: secret("APP_STORE_CONNECT_API_KEY_P8"),
+    is_key_content_base64: true
+  )
+end
+
+# The bundle ID can be registered through the API, so it is. The App Store Connect app record cannot
+# (Apple's API has no endpoint for it), so a missing record stops the run before the long build.
+def ensure_app_record
+  if Spaceship::ConnectAPI::BundleId.find(APP_IDENTIFIER).nil?
+    Spaceship::ConnectAPI::BundleId.create(name: APP_NAME, identifier: APP_IDENTIFIER, platform: Spaceship::ConnectAPI::BundleIdPlatform::IOS)
+    UI.success("Registered bundle ID #{APP_IDENTIFIER}")
+  end
+  return unless Spaceship::ConnectAPI::App.find(APP_IDENTIFIER).nil?
+  UI.user_error!("App Store Connect has no app with bundle ID #{APP_IDENTIFIER}. Create it once (Apps > + > New App, platform iOS, bundle ID #{APP_IDENTIFIER}), then run this workflow again.")
+end
+
+def secret(name)
+  value = ENV[name].to_s.strip
+  UI.user_error!("#{name} is not set. Add it as a repository secret (GenFlowly/til > Settings > Secrets and variables > Actions).") if value.empty?
+  value
+end
+
+def write_secret_file(name, base64)
+  path = File.join(Dir.mktmpdir, name)
+  File.binwrite(path, Base64.decode64(base64))
+  path
+end

@@ -38,3 +38,25 @@ EntryStore outbox ─► OutboxSyncer ─► SyncService (protocol; LocalOnlySyn
 | `-til-timezone <id>` | calendar time zone |
 | `-til-seed streak\|partial` | load demo history |
 | `-til-appearance light\|dark` | force an appearance |
+
+## Publishing to TestFlight
+
+`.github/workflows/ios-testflight.yml` runs on every push to `development` that changes the app, and on demand (`gh workflow run ios-testflight.yml --ref development`). It runs the unit and integration tests, then `fastlane ios beta` signs a Release build and uploads it to TestFlight for internal testers. The recipe is `fastlane/Fastfile`.
+
+One-time setup:
+
+1. Repository secrets (Settings › Secrets and variables › Actions). This repository is public, so organisation secrets limited to private repositories don't reach it.
+   | Secret | Value |
+   |---|---|
+   | `APP_STORE_CONNECT_API_KEY_ID` | App Store Connect API key ID (App Manager or Admin role) |
+   | `APP_STORE_CONNECT_API_ISSUER_ID` | Issuer ID of that key |
+   | `APP_STORE_CONNECT_API_KEY_P8` | the `.p8` file, base64 encoded |
+   | `IOS_DISTRIBUTION_CERT_P12` | Apple Distribution certificate `.p12`, base64 encoded |
+   | `IOS_DISTRIBUTION_CERT_PASSWORD` | its password |
+   | `IOS_DISTRIBUTION_CERT_ID` | optional: certificate ID, when the team has several distribution certificates |
+2. App Store Connect: create the app once (Apps › + › New App, iOS, bundle ID `com.genflowly.til`). The pipeline registers the bundle ID if it is missing, but Apple's API can't create the app record.
+3. TestFlight: add an internal testing group with automatic distribution so each upload reaches testers.
+
+Optional repository variables: `IOS_RUNNER` (default `xcode-27`, the runner genai-proxy-service uses; `macos-latest` works for a public repository), `IOS_XCODE_PATH` (default `/Applications/Xcode_27.2.app`), `IOS_TEST_DEVICE` (default `iPhone 18 Pro`).
+
+Versions: each upload takes the next build number after the latest one in TestFlight. Raise `MARKETING_VERSION` in the TIL target to start a new version.
