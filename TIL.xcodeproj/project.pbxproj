@@ -1,0 +1,478 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		521E2F2C96C32ECEC289D61D = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4B4678D2A3BDDD54735AE2D0;
+			proxyType = 1;
+			remoteGlobalIDString = E92CCFD7DF147FFD0EFC1556;
+			remoteInfo = TIL;
+		};
+		F400597F7C330C0E2119F1CC = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4B4678D2A3BDDD54735AE2D0;
+			proxyType = 1;
+			remoteGlobalIDString = E92CCFD7DF147FFD0EFC1556;
+			remoteInfo = TIL;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		6C50BB59BFEADF1FC574DEFD /* TIL.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TIL.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		71095FBB0BEC880EF0C9F742 /* TILTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TILTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A214259DE2C52294DE3C3B4D /* TILUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TILUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		72B58CAD0DF5F0F8F53B7268 /* TIL */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TIL;
+			sourceTree = "<group>";
+		};
+		4B49810AF825A39E507C134E /* TILTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TILTests;
+			sourceTree = "<group>";
+		};
+		B3A10E0266595FB4AFA34100 /* TILUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TILUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		72F9FBD305DF5FA2C94078EE = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FFB18EC0D7D1E5704F7124C5 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BE51BCFBCF09A7202ABACFD4 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		3923FFBC3652C4E6F8E16EBD = {
+			isa = PBXGroup;
+			children = (
+				72B58CAD0DF5F0F8F53B7268,
+				4B49810AF825A39E507C134E,
+				B3A10E0266595FB4AFA34100,
+				2AFF127018F363C8083C0991,
+			);
+			sourceTree = "<group>";
+		};
+		2AFF127018F363C8083C0991 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				6C50BB59BFEADF1FC574DEFD,
+				71095FBB0BEC880EF0C9F742,
+				A214259DE2C52294DE3C3B4D,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E92CCFD7DF147FFD0EFC1556 /* TIL */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1F83B43BFA86CEBE5564B8F;
+			buildPhases = (
+				D5FD89B62ED3A2DF26481610,
+				72F9FBD305DF5FA2C94078EE,
+				0EC66907345321FC2C109389,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				72B58CAD0DF5F0F8F53B7268,
+			);
+			name = TIL;
+			packageProductDependencies = (
+			);
+			productName = TIL;
+			productReference = 6C50BB59BFEADF1FC574DEFD;
+			productType = "com.apple.product-type.application";
+		};
+		6C86F7D739314088C3D2188E /* TILTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 28EC525620E8D35578D4DAB7;
+			buildPhases = (
+				0650B29070A692D11CCAB958,
+				FFB18EC0D7D1E5704F7124C5,
+				19C26DD3D6BA4449C6BB6577,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7890A9845C8921ABB9DC6512,
+			);
+			fileSystemSynchronizedGroups = (
+				4B49810AF825A39E507C134E,
+			);
+			name = TILTests;
+			packageProductDependencies = (
+			);
+			productName = TILTests;
+			productReference = 71095FBB0BEC880EF0C9F742;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		EEE35E4D394027152F3C19D1 /* TILUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4F174B60FED08E1FFD170566;
+			buildPhases = (
+				E871EA147B47B37E8026E7A6,
+				BE51BCFBCF09A7202ABACFD4,
+				78678FD456E3F628EA6FC258,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F74927BDBCC2DEB6379679E0,
+			);
+			fileSystemSynchronizedGroups = (
+				B3A10E0266595FB4AFA34100,
+			);
+			name = TILUITests;
+			packageProductDependencies = (
+			);
+			productName = TILUITests;
+			productReference = A214259DE2C52294DE3C3B4D;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4B4678D2A3BDDD54735AE2D0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					E92CCFD7DF147FFD0EFC1556 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					6C86F7D739314088C3D2188E = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = E92CCFD7DF147FFD0EFC1556;
+					};
+					EEE35E4D394027152F3C19D1 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = E92CCFD7DF147FFD0EFC1556;
+					};
+				};
+			};
+			buildConfigurationList = 55A7BBAAFF26F21CA34E2F15;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 3923FFBC3652C4E6F8E16EBD;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 2AFF127018F363C8083C0991;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E92CCFD7DF147FFD0EFC1556,
+				6C86F7D739314088C3D2188E,
+				EEE35E4D394027152F3C19D1,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0EC66907345321FC2C109389 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		19C26DD3D6BA4449C6BB6577 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		78678FD456E3F628EA6FC258 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D5FD89B62ED3A2DF26481610 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0650B29070A692D11CCAB958 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E871EA147B47B37E8026E7A6 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		7890A9845C8921ABB9DC6512 = {
+			isa = PBXTargetDependency;
+			target = E92CCFD7DF147FFD0EFC1556;
+			targetProxy = 521E2F2C96C32ECEC289D61D;
+		};
+		F74927BDBCC2DEB6379679E0 = {
+			isa = PBXTargetDependency;
+			target = E92CCFD7DF147FFD0EFC1556;
+			targetProxy = F400597F7C330C0E2119F1CC;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		E0F1F72A6756BD87BE684324 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = ("DEBUG=1", "$(inherited)");
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		07492462F97888C398EE4225 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		8EEEAAE34754E9CE2DD60BB5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/TIL-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = TIL;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.genflowly.til;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		863D366294EC589D8B6FC4FD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/TIL-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = TIL;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.genflowly.til;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		942F7D96BF53BFDAFE7FA739 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.genflowly.til.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TIL.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/TIL";
+			};
+			name = Debug;
+		};
+		274D745E758C8D8F314BBF90 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.genflowly.til.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TIL.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/TIL";
+			};
+			name = Release;
+		};
+		A5118A889A1E15169FD94199 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.genflowly.til.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_TARGET_NAME = TIL;
+			};
+			name = Debug;
+		};
+		31EA8FBEDB7ED9BB749A3C71 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.genflowly.til.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_TARGET_NAME = TIL;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		55A7BBAAFF26F21CA34E2F15 /* Build configuration list for PBXProject "TIL" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E0F1F72A6756BD87BE684324 /* Debug */,
+				07492462F97888C398EE4225 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1F83B43BFA86CEBE5564B8F /* Build configuration list for PBXNativeTarget "TIL" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8EEEAAE34754E9CE2DD60BB5 /* Debug */,
+				863D366294EC589D8B6FC4FD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		28EC525620E8D35578D4DAB7 /* Build configuration list for PBXNativeTarget "TILTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				942F7D96BF53BFDAFE7FA739 /* Debug */,
+				274D745E758C8D8F314BBF90 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4F174B60FED08E1FFD170566 /* Build configuration list for PBXNativeTarget "TILUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A5118A889A1E15169FD94199 /* Debug */,
+				31EA8FBEDB7ED9BB749A3C71 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 4B4678D2A3BDDD54735AE2D0 /* Project object */;
+}
