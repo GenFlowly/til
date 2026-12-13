@@ -16,7 +16,7 @@ struct SettingsScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: TILSpace.s20) {
-                    group("Appearance", note: "System follows your iPhone.") {
+                    group("Appearance") {
                         Picker("Appearance", selection: $settings.appearance) {
                             ForEach(Appearance.allCases) { Text($0.title).tag($0) }
                         }
@@ -26,9 +26,7 @@ struct SettingsScreen: View {
                     }
 
                     group("Daily question",
-                          note: settings.notificationsDenied
-                            ? "Notifications are off for TIL. Turn them on in the Settings app, then try again."
-                            : "A notification asks \u{201C}What did you ship today?\u{201D} at the same time each day and opens straight into the first question.") {
+                          note: settings.notificationsDenied ? "Notifications are off for TIL. Turn them on in the Settings app, then try again." : nil) {
                         card {
                             Toggle("Ask me every day", isOn: Binding(
                                 get: { settings.dailyQuestionEnabled },
@@ -52,7 +50,7 @@ struct SettingsScreen: View {
                         }
                     }
 
-                    group("Timebox", note: "Short entries keep the habit going. The countdown never stops you.") {
+                    group("Timebox") {
                         card {
                             HStack {
                                 Text("Countdown while writing").foregroundStyle(TILColor.textPrimary)
@@ -145,18 +143,21 @@ struct SettingsScreen: View {
         }
     }
 
-    /// Small caps caption, the controls, and a footnote, as in the Figma Settings sheet.
-    private func group<Content: View>(_ title: String, note: String, @ViewBuilder content: () -> Content) -> some View {
+    /// Small caps caption and the controls, as in the Figma Settings sheet. A note appears only when something needs
+    /// fixing (notifications refused, iCloud off or full); the controls explain themselves otherwise.
+    private func group<Content: View>(_ title: String, note: String? = nil, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: TILSpace.s8) {
             FieldLabel(text: title)
                 .padding(.leading, TILSpace.s4)
                 .accessibilityAddTraits(.isHeader)
             content()
-            Text(note)
-                .font(TILFont.footnote)
-                .foregroundStyle(TILColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, TILSpace.s4)
+            if let note {
+                Text(note)
+                    .font(TILFont.footnote)
+                    .foregroundStyle(TILColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, TILSpace.s4)
+            }
         }
     }
 

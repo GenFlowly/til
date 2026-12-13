@@ -23,7 +23,7 @@ final class CloudSyncUITests: TILUITestCase {
         let status = element("settings.icloud")
         XCTAssertTrue(status.waitForExistence(timeout: 5))
         XCTAssertTrue(status.label.contains("Saved · just now"), status.label)
-        XCTAssertTrue(app.staticTexts["Entries are end-to-end encrypted in your iCloud and come back on any iPhone signed in to it."].exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'encrypted'")).firstMatch.exists, "no explanatory notes")
         XCTAssertFalse(app.switches.matching(NSPredicate(format: "label CONTAINS 'iCloud'")).firstMatch.exists, "no second iCloud switch")
         screenshot("E14-settings-icloud-saved")
         try audit("Settings (iCloud saved)")

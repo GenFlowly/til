@@ -110,7 +110,10 @@ struct CloudStatusTextTests {
         #expect(CloudStatusText.value(.saving, now: now) == "Saving…")
         #expect(CloudStatusText.value(.off, now: now) == "Off")
         #expect(CloudStatusText.value(.full, now: now) == "iCloud is full")
-        #expect(CloudStatusText.footnote(.off).contains("only on this iPhone"))
+        #expect(CloudStatusText.footnote(.off)?.contains("only on this iPhone") == true)
+        #expect(CloudStatusText.footnote(.full) != nil)
+        #expect(CloudStatusText.footnote(.saved(nil)) == nil, "no note while everything is in iCloud")
+        #expect(CloudStatusText.footnote(.saving) == nil)
         #expect(CloudStatusText.deleteMessage(.off).contains("from this iPhone."))
         #expect(CloudStatusText.deleteMessage(.saved(nil)).contains("from this iPhone and from iCloud"))
     }

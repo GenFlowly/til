@@ -32,11 +32,11 @@ and a stand-in for the sync engine's pending list. UI tests fix the sync state w
 ### Screens' model (`CloudSyncStateTests`, `CloudStatusTextTests`, `JournalSyncTests`)
 - Status follows sync (saving, saved, full stays full, off). A download counts days, then says how many came back; a failed
   download offers to write today and recovers; an empty iCloud ends the wait silently.
-- Status words, footnotes, delete-confirmation text, restore card detail.
+- Status words, the note shown only when iCloud is off or full, delete-confirmation text, restore card detail.
 - Every save reaches the listener; a refused save doesn't; Delete all empties the journal.
 
 ## 2. End to end (UI, `CloudSyncUITests`)
-- E14 Settings shows "Saved · just now" and the encryption footnote; no iCloud switch in the app; accessibility audit.
+- E14 Settings shows "Saved · just now", with no explanatory note and no iCloud switch in the app; accessibility audit.
 - E15 iCloud off: "Off" and where to turn it on.
 - E16 Delete all entries: confirmation names iCloud; Cancel keeps everything; Delete empties Settings, Calendar and Today.
 - E17 New iPhone: the download card with its count, and no daily question; offline: the card offers "Write today's entry",

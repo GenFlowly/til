@@ -40,11 +40,12 @@ enum CloudStatusText {
         }
     }
 
-    static func footnote(_ status: CloudSync.Status) -> String {
+    /// Only when entries aren't reaching iCloud, and what to do about it.
+    static func footnote(_ status: CloudSync.Status) -> String? {
         switch status {
         case .off: "iCloud is off for TIL, so entries are only on this iPhone. Turn it on in the Settings app › your name › iCloud."
         case .full: "New entries stay on this iPhone until there’s space in iCloud."
-        case .saving, .saved: "Entries are end-to-end encrypted in your iCloud and come back on any iPhone signed in to it."
+        case .saving, .saved: nil
         }
     }
 
