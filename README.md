@@ -1,6 +1,14 @@
 # TIL (Today I learnt)
 
-iOS app for three short daily notes: what you learnt, what you accomplished, and one improvement for tomorrow. Each prompt is a list of bullets. A day is complete when all three have at least one bullet; the calendar shows progress and streaks.
+iOS app for a five-minute daily review, one short answer per question:
+
+1. **Accomplished**: the outcome, and what helped.
+2. **Fell short**: what you intended, the cause (planning, distraction, energy, skill, dependency), and what prevented it. Process, not self.
+3. **Tomorrow's promise**: if [trigger] then I will [action], done when [measurable result].
+
+The app opens straight into the first question on a day with nothing written, checks yesterday's promise (Yes / Partly / No), and keeps a quiet countdown. A day is complete when all three sections have an answer; the calendar shows each day as a three-part ring, streaks, and the month's patterns (days complete, promises kept, top blocker). Saved answers are edited by tapping them and deleted with a swipe, with undo. Settings: appearance (System / Light / Dark), a daily question notification, the timebox length, and Markdown export.
+
+Task list, test plan and test report for this version: `docs/v0.2/`.
 
 Design source of truth: the Figma file **TIL** (tokens, components, screens). Colour asset names match the Figma iOS code syntax (`TILColor.bgCanvas` and so on).
 
@@ -12,8 +20,8 @@ Requires Xcode 27 and an iOS 17+ simulator. No third-party dependencies.
 xcodebuild -project TIL.xcodeproj -scheme TIL -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test
 ```
 
-- `TILTests` (Swift Testing): models, date maths, streaks, SQLite store, outbox sync, Journal integration on a real database file, view models, launch options, and WCAG AA contrast of every shipped colour in light and dark.
-- `TILUITests` (XCTest): end-to-end flows on a fresh database with a frozen clock, plus Apple's accessibility audit on every screen in light, dark and the largest accessibility text size.
+- `TILTests` (Swift Testing): models, date maths, streaks, SQLite store and the v1 → v2 migration on real database files, outbox sync, Journal rules, view models, settings, export, launch options, and WCAG AA contrast of every shipped colour in light and dark.
+- `TILUITests` (XCTest): end-to-end flows on a fresh database and settings suite with a frozen clock (entry flow, promise check, swipe to delete with undo, calendar, settings), plus Apple's accessibility audit on every screen in light, dark and the largest accessibility text size.
 
 ## Architecture
 
@@ -25,7 +33,8 @@ EntryStore outbox ─► OutboxSyncer ─► SyncService (protocol; LocalOnlySyn
 ```
 
 - **Days** are `DayKey` values: the local calendar date when the note was written. Date arithmetic runs on a fixed UTC calendar, so daylight-saving changes never skip or repeat a day.
-- **Storage**: SQLite (`bullets`, `days`, `outbox`), migrated with `PRAGMA user_version`. Every save writes a JSON day snapshot to the outbox in the same transaction.
+- **Storage**: SQLite (`fields`, `days`, `outbox`), migrated with `PRAGMA user_version`. Every save writes a JSON day snapshot (schema 2) to the outbox in the same transaction. Schema 2 replaced v0's per-prompt bullets: accomplished became the outcome, the improvement became "I will", and "Today I learnt" notes became a read-only Learnt answer under Fell short, so v0 days and streaks carry over. The v0 `bullets` table is kept.
+- **Editing rules**: today is fully writable. A past day with an entry can be corrected (edit or delete answers) but never gains new ones, and an empty past day can't be filled in, so a missed day stays missed. Undo may restore what was just deleted.
 - **Later**: a DynamoDB-backed `SyncService` drains the outbox through `OutboxSyncer`; the genflowly memory API implements `MemoryService`. Neither change touches the UI.
 
 ## Launch arguments (tests and demos)
@@ -37,7 +46,9 @@ EntryStore outbox ─► OutboxSyncer ─► SyncService (protocol; LocalOnlySyn
 | `-til-now <ISO 8601>` | freeze the clock |
 | `-til-timezone <id>` | calendar time zone |
 | `-til-seed streak\|partial` | load demo history |
-| `-til-appearance light\|dark` | force an appearance |
+| `-til-appearance light\|dark` | force an appearance, overriding Settings |
+| `-til-defaults <suite>` | keep settings in this UserDefaults suite (emptied by `-til-reset`) |
+| `-til-no-autostart` | don't open the entry flow on launch |
 
 ## Publishing to TestFlight
 

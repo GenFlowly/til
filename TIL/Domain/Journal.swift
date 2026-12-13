@@ -14,9 +14,22 @@ enum JournalError: Error, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .futureDay: "That day hasn't happened yet."
-        case .lockedDay: "Past days are locked."
+        case .lockedDay: "Past days can be corrected, not filled in."
         }
     }
+}
+
+/// The current month at a glance: the three numbers the template is meant to move.
+struct MonthStats: Equatable, Sendable {
+    /// Days with all three sections, and days of the month so far (today included).
+    var daysComplete = 0
+    var daysSoFar = 0
+    /// Promise checks answered "Yes", out of all answered.
+    var promisesKept = 0
+    var promisesChecked = 0
+    /// The most frequent cause in Fell short, and on how many days it was chosen.
+    var topCause: Cause?
+    var topCauseDays = 0
 }
 
 /// App-wide entry point to the journal. Screens read through it and observe `revision`
@@ -51,20 +64,68 @@ final class Journal {
         Streaks(completeDays: try await store.completeDays())
     }
 
-    /// Only today can be written. Past days are locked so a missed day can't be filled in later.
-    func isEditable(_ day: DayKey) -> Bool { day == today }
+    func earliestDay() async throws -> DayKey? {
+        try await store.earliestDay()
+    }
 
-    /// Saves `entry`. `editingSince` is the day the editor was opened: a note started on the entry's own day
-    /// can still be saved just after midnight, so writing in progress is never lost at the day boundary.
+    /// Only today can gain new answers. Past days can be corrected (edited or trimmed), never filled in,
+    /// so a missed day stays missed.
+    func canAdd(to day: DayKey) -> Bool { day == today }
+
+    /// Saves `entry`.
+    /// - `editingSince`: the day the editor was opened. A note started on the entry's own day can still be saved just
+    ///   after midnight, so writing in progress is never lost at the day boundary.
+    /// - `restoring`: puts back a previous version of the day (Undo), which may re-add what was just deleted.
     @discardableResult
-    func save(_ entry: DayEntry, editingSince openedOn: DayKey? = nil) async throws -> SaveReceipt {
+    func save(_ entry: DayEntry, editingSince openedOn: DayKey? = nil, restoring: Bool = false) async throws -> SaveReceipt {
         let today = self.today
         guard entry.day <= today else { throw JournalError.futureDay(entry.day) }
-        guard entry.day == today || openedOn == entry.day else { throw JournalError.lockedDay(entry.day) }
+        if entry.day != today, openedOn != entry.day, !restoring {
+            let stored = try await store.entry(for: entry.day)
+            guard !stored.isEmpty, entry.normalized.filledFields.isSubset(of: stored.filledFields) else {
+                throw JournalError.lockedDay(entry.day)
+            }
+        }
         let receipt = try await store.save(entry, at: clock.now())
         revision += 1
         await memory.remember(receipt.entry)
         return receipt
+    }
+
+    /// The promise made yesterday, when there is one.
+    func yesterdaysPromise(before day: DayKey? = nil) async throws -> TomorrowPromise? {
+        try await store.entry(for: (day ?? today).adding(days: -1)).promise
+    }
+
+    /// Stats for the month containing `day`, counted up to today.
+    func monthStats(for day: DayKey) async throws -> MonthStats {
+        let start = day.firstOfMonth
+        let today = self.today
+        let monthEnd = start.adding(days: start.daysInMonth - 1)
+        let end = min(monthEnd, today)
+        guard start <= end else { return MonthStats() }
+        let entries = try await store.entries(from: start, through: end)
+        var stats = MonthStats()
+        stats.daysSoFar = start.days(to: end) + 1
+        stats.daysComplete = entries.values.filter(\.isComplete).count
+        let checks = entries.values.compactMap(\.promiseCheck)
+        stats.promisesChecked = checks.count
+        stats.promisesKept = checks.filter { $0 == .yes }.count
+        var counts: [Cause: Int] = [:]
+        for cause in entries.values.compactMap(\.cause) { counts[cause, default: 0] += 1 }
+        // Ties go to the cause listed first, so the strip doesn't flicker between equals.
+        if let best = Cause.allCases.filter({ counts[$0] != nil }).max(by: { (counts[$0] ?? 0) < (counts[$1] ?? 0) }) {
+            stats.topCause = best
+            stats.topCauseDays = counts[best] ?? 0
+        }
+        return stats
+    }
+
+    /// Every day with something written, newest first, for export.
+    func allEntries() async throws -> [DayEntry] {
+        guard let first = try await store.earliestDay() else { return [] }
+        let entries = try await store.entries(from: first, through: today)
+        return entries.values.filter { !$0.isEmpty }.sorted { $0.day > $1.day }
     }
 
     /// Lets screens refresh after the date changes (midnight, time zone change).

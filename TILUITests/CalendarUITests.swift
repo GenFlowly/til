@@ -1,69 +1,55 @@
 import XCTest
 
 final class CalendarUITests: TILUITestCase {
-    func testStreakAndStatsFromHistory() {
+    /// E11
+    func testPinnedPatternsAndScrollingMonths() {
         launch(seed: "partial")
         XCTAssertEqual(element("today.streak").label, "12-day streak")
-        progress("2 of 3")
         tab("Calendar").tap()
-        XCTAssertEqual(app.staticTexts["calendar.month"].label, "December")
-        let stats = element("calendar.stats")
-        XCTAssertTrue(stats.staticTexts["12"].exists && stats.staticTexts["21"].exists && stats.staticTexts["10"].exists)
+        XCTAssertTrue(app.staticTexts["calendar.title"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["calendar.streaks"].label, "12-day streak · longest 21")
+        XCTAssertEqual(element("calendar.stat.days").value as? String, "10 of 11")
+        XCTAssertTrue((element("calendar.stat.promises").value as? String)?.hasSuffix("of 11") ?? false)
+        XCTAssertEqual(element("calendar.stat.blocker").value as? String, "planning")
+        XCTAssertTrue(app.staticTexts["calendar.month.2026-12-01"].exists)
         XCTAssertEqual(app.buttons["calendar.day.2026-12-10"].value as? String, "Complete")
         XCTAssertEqual(app.buttons["calendar.day.2026-12-11"].value as? String, "2 of 3")
         XCTAssertFalse(app.buttons["calendar.day.2026-12-12"].isEnabled, "future days can't be opened")
-        XCTAssertFalse(app.buttons["calendar.next"].isEnabled, "no months in the future")
-        screenshot("calendar")
-        app.buttons["calendar.previous"].tap()
-        waitFor(app.staticTexts["calendar.month"], "label == 'November'")
-        XCTAssertTrue(app.buttons["calendar.next"].isEnabled)
-        app.buttons["calendar.next"].tap()
-        waitFor(app.staticTexts["calendar.month"], "label == 'December'")
-    }
+        XCTAssertFalse(element("calendar.selected").exists, "no day-summary card")
+        screenshot("E11-calendar")
 
-    func testPastDaysAreReadOnlyButTodayIsEditable() {
-        launch(seed: "streak")
-        tab("Calendar").tap()
-        app.buttons["calendar.day.2026-12-10"].tap()
-        XCTAssertTrue(app.buttons["calendar.day.2026-12-10"].isSelected)
-        app.buttons["calendar.selected"].tap()
-        XCTAssertTrue(app.staticTexts["detail.title"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["detail.title"].label, "Thursday, Dec 10")
-        screenshot("past-day")
+        let strip = element("calendar.strip")
+        let stripTop = strip.frame.minY
+        let november = app.staticTexts["calendar.month.2026-11-01"]
+        scrollTo(november, in: app.scrollViews.firstMatch)
+        XCTAssertEqual(strip.frame.minY, stripTop, accuracy: 1, "the strip stays pinned while months scroll")
+        screenshot("E11-calendar-scrolled")
+        app.buttons["calendar.today"].tap()
+        waitFor(app.buttons["calendar.day.2026-12-10"], "isHittable == true")
 
-        let locked = element("detail.section.accomplished")
-        XCTAssertTrue(locked.exists)
-        XCTAssertFalse(app.buttons["detail.section.accomplished"].exists, "past days are locked, so their sections are not buttons")
-        locked.tap()
-        XCTAssertFalse(saveButton.waitForExistence(timeout: 2), "tapping a past day's notes does not open the editor")
-
-        app.buttons["detail.previous"].tap()
-        waitFor(app.staticTexts["detail.title"], "label == 'Wednesday, Dec 9'")
-        app.buttons["detail.next"].tap()
-        app.buttons["detail.next"].tap()
-        waitFor(app.staticTexts["detail.title"], "label == 'Friday, Dec 11'")
-        XCTAssertFalse(app.buttons["detail.next"].exists, "no paging past today")
-
-        XCTAssertTrue(app.buttons["detail.section.learnt"].exists, "today can still be written from the calendar")
-        app.buttons["detail.section.learnt"].tap()
-        waitForFocus(bullet("learnt", 0))
-        app.typeText("Written from the calendar")
-        saveButton.tap()
-        waitFor(app.buttons["detail.section.learnt"], "value == 'Written from the calendar'")
-
+        app.buttons["calendar.day.2026-12-11"].tap()
+        XCTAssertTrue(app.staticTexts["day.title"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["day.title"].label, "Friday, Dec 11")
+        XCTAssertTrue(app.buttons["day.add.tomorrow"].exists, "today opened from the calendar can still be added to")
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["calendar.month"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["calendar.title"].waitForExistence(timeout: 5))
     }
 
-    func testCompletingTodayAfterAStreakCelebratesAndExtendsIt() {
-        launch(seed: "streak")
-        XCTAssertEqual(element("today.streak").label, "12-day streak")
-        write("learnt", ["l"]); nextButton.tap(); app.typeText("a"); nextButton.tap(); app.typeText("i")
-        saveButton.tap()
-        XCTAssertTrue(app.staticTexts["complete.title"].waitForExistence(timeout: 5))
-        app.buttons["complete.done"].tap()
-        waitFor(element("today.streak"), "label == '13-day streak'")
+    func testSavingOnTodayShowsUpInTheCalendar() {
+        launch(seed: "partial")
+        app.buttons["day.add.tomorrow"].tap()
+        waitForFocus(field("trigger"))
+        // One field at a time: a Return typed before focus has moved on is lost.
+        app.typeText("lunch ends\n")
+        waitForFocus(field("action"))
+        app.typeText("write the release notes\n")
+        waitForFocus(field("done_when"))
+        app.typeText("\n")
+        XCTAssertTrue(app.staticTexts["saved.title"].waitForExistence(timeout: 6))
+        app.buttons["saved.close"].tap()
         tab("Calendar").tap()
-        XCTAssertTrue(element("calendar.stats").staticTexts["13"].waitForExistence(timeout: 5), "calendar picks up the save made on Today")
+        waitFor(app.staticTexts["calendar.streaks"], "label == '13-day streak · longest 21'")
+        XCTAssertEqual(element("calendar.stat.days").value as? String, "11 of 11")
+        XCTAssertEqual(app.buttons["calendar.day.2026-12-11"].value as? String, "Complete")
     }
 }

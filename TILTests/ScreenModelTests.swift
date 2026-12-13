@@ -2,127 +2,292 @@ import Foundation
 import Testing
 @testable import TIL
 
-@Suite("Today")
+@Suite("Entry flow")
 @MainActor
-struct TodayViewModelTests {
-    @Test func loadsProgressStreakAndWeek() async throws {
+struct EntryFlowViewModelTests {
+    private func model(seed: DemoData.Scenario? = nil, start: EntrySection = .accomplished, clock: TestClock = TestClock(Fixtures.now)) async throws -> (EntryFlowViewModel, Journal) {
+        let journal = try Fixtures.journal(clock: clock)
+        if let seed { try await DemoData.seed(seed, into: journal) }
+        let model = EntryFlowViewModel(journal: journal, day: Fixtures.today, start: start)
+        await model.load()
+        return (model, journal)
+    }
+
+    @Test func startsInTheFirstFieldWithNoPromiseOnAFirstDay() async throws {
+        let (model, _) = try await model()
+        #expect(model.stage == .step(.accomplished))
+        #expect(model.focus == .outcome)
+        #expect(model.stepLabel == "1 of 3")
+        #expect(model.actionTitle == "Next")
+        #expect(model.eyebrow == "Today")
+        #expect(!model.asksPromiseCheck)
+        #expect(model.dayNumber == 1)
+        #expect(model.answeredLines.isEmpty)
+    }
+
+    @Test func asksAboutYesterdaysPromiseOnceThenCollapsesIt() async throws {
+        let (model, journal) = try await model(seed: .streak)
+        #expect(model.dayNumber == 13, "12-day streak, so today is day 13")
+        #expect(model.asksPromiseCheck)
+        #expect(model.yesterdaysPromise != nil)
+        model.answerPromise(.partly)
+        #expect(!model.asksPromiseCheck)
+        #expect(model.answeredLines.map(\.text) == ["Yesterday\u{2019}s promise · Partly"])
+        await model.save()
+        #expect(try await journal.entry(for: Fixtures.today).promiseCheck == .partly)
+    }
+
+    @Test func returnMovesThroughFieldsThenSteps() async throws {
+        let (model, journal) = try await model()
+        model.set(.outcome, "Shipped the fix")
+        await model.submit(from: .outcome)
+        #expect(model.focus == .helped)
+        #expect(model.stage == .step(.accomplished))
+        model.set(.helped, "Pairing")
+        await model.submit(from: .helped)
+        #expect(model.stage == .step(.fellShort))
+        #expect(model.focus == .intended)
+        #expect(try await journal.entry(for: Fixtures.today).value(.outcome) == "Shipped the fix", "each step change saves")
+        #expect(model.answeredLines.map(\.text) == ["Shipped the fix · Pairing"])
+        model.toggleCause(.energy)
+        #expect(model.draft.cause == .energy)
+        model.toggleCause(.energy)
+        #expect(model.draft.cause == nil, "tapping the chosen cause again clears it")
+        model.toggleCause(.planning)
+        await model.advance()
+        #expect(model.stage == .step(.tomorrow))
+        #expect(model.actionTitle == "Done")
+        #expect(model.eyebrow == "Tomorrow")
+        #expect(model.focus == .trigger)
+        model.set(.trigger, "standup ends")
+        await model.submit(from: .trigger)
+        #expect(model.focus == .action)
+        model.set(.action, "open the hardest ticket first")
+        await model.submit(from: .action)
+        #expect(model.focus == .doneWhen)
+        model.set(.doneWhen, "PR by 3pm")
+        await model.submit(from: .doneWhen)
+        #expect(model.stage == .saved)
+        let saved = try await journal.entry(for: Fixtures.today)
+        #expect(saved.isComplete)
+        #expect(saved.promise?.sentence == "If standup ends, I will open the hardest ticket first.")
+        #expect(model.savedDetail == "Day 1 kept. Under a minute.")
+    }
+
+    @Test func startsAtTheRequestedStepWithEarlierAnswersShown() async throws {
         let journal = try Fixtures.journal()
         try await DemoData.seed(.partial, into: journal)
-        let model = TodayViewModel(journal: journal)
+        let model = EntryFlowViewModel(journal: journal, day: Fixtures.today, start: .tomorrow)
         await model.load()
-        #expect(model.progressText == "2 of 3")
+        #expect(model.stage == .step(.tomorrow))
+        #expect(model.focus == .trigger)
+        #expect(model.answeredLines.map(\.text) == ["Shipped the sync retry fix · Pairing with Mia", "planning · Estimated 2h, took 6"])
+    }
+
+    @Test func savingWithNothingChangedWritesNothing() async throws {
+        let (model, journal) = try await model()
+        await model.save()
+        #expect(journal.revision == 0)
+        model.set(.outcome, "Something")
+        await model.save()
+        #expect(journal.revision == 1)
+        await model.save()
+        #expect(journal.revision == 1)
+    }
+
+    @Test func savedSummaryForAPartialDay() async throws {
+        let (model, _) = try await model(start: .tomorrow)
+        model.set(.action, "write the test first")
+        await model.finish()
+        #expect(model.savedDetail == "1 of 3 today. Add the rest any time.")
+        #expect(model.saved.promise?.sentence == "I will write the test first.")
+    }
+
+    @Test func durationIsSpelledOut() async throws {
+        let clock = TestClock(Fixtures.now)
+        let (model, _) = try await model(clock: clock)
+        model.set(.outcome, "o")
+        clock.date = Fixtures.now.addingTimeInterval(4 * 60 + 20)
+        await model.finish()
+        #expect(model.durationText == "Four minutes")
+    }
+
+    @Test func timerCountsDownAndNeverGoesNegative() async throws {
+        let (model, _) = try await model()
+        #expect(model.timer(at: Fixtures.now, minutes: 0) == nil, "off")
+        #expect(model.timer(at: Fixtures.now, minutes: 5)?.text == "5:00")
+        #expect(model.timer(at: Fixtures.now.addingTimeInterval(61), minutes: 5)?.text == "3:59")
+        #expect(model.timer(at: Fixtures.now.addingTimeInterval(900), minutes: 3)?.text == "0:00")
+        #expect(model.timer(at: Fixtures.now.addingTimeInterval(900), minutes: 3)?.progress == 1)
+    }
+}
+
+@Suite("Day view")
+@MainActor
+struct DayViewModelTests {
+    private func pastDay() async throws -> (DayViewModel, Journal) {
+        let journal = try Fixtures.journal()
+        _ = try await journal.store.save(Fixtures.full(Fixtures.day("2026-12-10")), at: Fixtures.now)
+        let model = DayViewModel(journal: journal, day: Fixtures.day("2026-12-10"))
+        await model.load()
+        return (model, journal)
+    }
+
+    @Test func rowsFollowTheTemplateWithOnePromiseRow() async throws {
+        let (model, _) = try await pastDay()
+        #expect(model.title == "Thursday, Dec 10")
+        #expect(model.rows(in: .accomplished).map(\.label) == ["Outcome", "What helped"])
+        #expect(model.rows(in: .fellShort).map(\.label) == ["Intended", "Cause", "What prevented it"])
+        #expect(model.rows(in: .fellShort)[1].cause == .planning)
+        let tomorrow = model.rows(in: .tomorrow)
+        #expect(tomorrow.map(\.label) == ["If \u{2026} then", "Done when"])
+        #expect(tomorrow[0].value == "If standup ends, I will open the hardest ticket first.")
+        #expect(!model.canAdd)
+        #expect(EntrySection.allCases.allSatisfy { !model.showsAddRow($0) }, "past days never offer Add")
+        #expect(!model.asksPromiseCheck)
+    }
+
+    @Test func deleteThenUndo() async throws {
+        let (model, journal) = try await pastDay()
+        await model.delete(.field(.helped))
+        #expect(model.rows(in: .accomplished).map(\.label) == ["Outcome"])
+        #expect(model.undo?.message == "Removed \u{201C}What helped\u{201D}")
+        #expect(!(try await journal.entry(for: Fixtures.day("2026-12-10")).has(.helped)))
+        await model.undoLastDelete()
+        #expect(model.undo == nil)
+        #expect(model.rows(in: .accomplished).map(\.label) == ["Outcome", "What helped"])
+        #expect(try await journal.entry(for: Fixtures.day("2026-12-10")).has(.helped))
+    }
+
+    @Test func deletingThePromiseRowRemovesTriggerAndAction() async throws {
+        let (model, _) = try await pastDay()
+        await model.delete(.promise)
+        #expect(model.rows(in: .tomorrow).map(\.label) == ["Done when"])
+        #expect(model.undo?.message == "Removed \u{201C}If \u{2026} then\u{201D}")
+        await model.delete(.field(.doneWhen))
+        #expect(model.rows(in: .tomorrow).isEmpty)
+        #expect(model.entry.filledSections == [.accomplished, .fellShort])
+    }
+
+    @Test func editsSaveAndClearingDeletes() async throws {
+        let (model, journal) = try await pastDay()
+        await model.update(.outcome, text: "  Shipped the fix and the tests ")
+        #expect(try await journal.entry(for: model.day).value(.outcome) == "Shipped the fix and the tests")
+        await model.update(.prevented, text: "   ")
+        #expect(!model.entry.has(.prevented))
+        #expect(model.undo?.message == "Removed \u{201C}What prevented it\u{201D}")
+        await model.setCause(.skill)
+        #expect(model.entry.cause == .skill)
+        await model.updatePromise(trigger: "lunch ends", action: "write the test first")
+        #expect(model.rows(in: .tomorrow).first?.value == "If lunch ends, I will write the test first.")
+        #expect(model.editText(for: .field(.outcome)) == "Shipped the fix and the tests")
+    }
+
+    @Test func pastDaysCanNotGainAnswers() async throws {
+        let journal = try Fixtures.journal()
+        _ = try await journal.store.save(Fixtures.entry(Fixtures.day("2026-12-10"), [.outcome: "o"]), at: Fixtures.now)
+        let model = DayViewModel(journal: journal, day: Fixtures.day("2026-12-10"))
+        await model.load()
+        await model.update(.helped, text: "Backfilled")
+        #expect(!model.entry.has(.helped))
+        #expect(model.errorMessage == "Past days can be corrected, not filled in.")
+    }
+
+    @Test func aMissedDayIsShownAsMissed() async throws {
+        let journal = try Fixtures.journal()
+        let model = DayViewModel(journal: journal, day: Fixtures.day("2026-12-09"))
+        await model.load()
+        #expect(model.isMissedDay)
+    }
+
+    @Test func todayOffersAddRowsAndThePromiseCheck() async throws {
+        let journal = try Fixtures.journal()
+        try await DemoData.seed(.streak, into: journal)
+        let model = DayViewModel(journal: journal)
+        await model.load()
+        #expect(model.title == "Today")
+        #expect(model.dateLine == "Friday, December 11")
         #expect(model.streak == 12)
-        #expect(model.dateText == "Friday, December 11")
-        #expect(model.week.map(\.day.day) == [6, 7, 8, 9, 10, 11, 12])
-        #expect(model.week.map(\.symbol) == ["S", "M", "T", "W", "T", "F", "S"])
-        #expect(model.week[5].isToday && model.week[5].filled == [.learnt, .accomplished])
-        #expect(model.week[6].isFuture && model.week[6].filled.isEmpty)
-        #expect(model.week[4].filled.count == 3)
-        #expect(model.loadError == nil)
+        #expect(!model.isMissedDay)
+        #expect(model.asksPromiseCheck)
+        #expect(EntrySection.allCases.allSatisfy(model.showsAddRow))
+        #expect(model.addLabel(.accomplished) == "Add what you shipped")
+        await model.answerPromise(.yes)
+        #expect(!model.asksPromiseCheck)
+        #expect(model.promiseCheckLine == "Yesterday\u{2019}s promise · Kept")
+        await model.update(.outcome, text: "Shipped")
+        #expect(model.addLabel(.accomplished) == "Add more", "What helped is still unasked")
+        await model.update(.helped, text: "Pairing")
+        #expect(!model.showsAddRow(.accomplished))
     }
 
-    @Test func emptyJournalHasNoStreak() async throws {
-        let model = TodayViewModel(journal: try Fixtures.journal())
-        await model.load()
-        #expect(model.progressText == "0 of 3")
-        #expect(model.streak == 0)
-    }
-
-    @Test func rollsOverAtMidnight() async throws {
+    @Test func todayFollowsTheClockAcrossMidnight() async throws {
         let clock = TestClock(Fixtures.now)
         let journal = try Fixtures.journal(clock: clock)
-        try await journal.save(Fixtures.complete(Fixtures.today))
-        let model = TodayViewModel(journal: journal)
+        let model = DayViewModel(journal: journal)
         await model.load()
-        #expect(model.progressText == "3 of 3")
-        #expect(model.streak == 1)
+        #expect(model.day == Fixtures.today)
         clock.date = ISO8601DateFormatter().date(from: "2026-12-12T00:05:00-08:00")!
         await model.load()
         #expect(model.day == Fixtures.day("2026-12-12"))
-        #expect(model.progressText == "0 of 3")
-        #expect(model.streak == 1, "yesterday's streak survives while today is open")
     }
 
     @Test func reportsStoreFailures() async throws {
-        let model = TodayViewModel(journal: try Fixtures.journal(store: BrokenStore()))
+        let model = DayViewModel(journal: try Fixtures.journal(store: BrokenStore()))
         await model.load()
-        #expect(model.loadError != nil)
+        #expect(model.errorMessage != nil)
     }
 }
 
 @Suite("Calendar")
 @MainActor
 struct CalendarViewModelTests {
-    private func loaded() async throws -> CalendarViewModel {
+    @Test func monthsNewestFirstBackToTheFirstEntry() async throws {
         let journal = try Fixtures.journal()
         try await DemoData.seed(.partial, into: journal)
         let model = CalendarViewModel(journal: journal)
         await model.load()
-        return model
+        #expect(model.months.map(\.title) == ["December", "November", "October"], "the 21-day run starts in October")
+        let december = model.months[0]
+        #expect(december.cells.count == 31)
+        #expect(december.cells.first { $0.isToday }?.day == Fixtures.today)
+        #expect(december.cells.filter(\.isFuture).count == 20)
+        #expect(december.cells.first { $0.day.day == 10 }?.filled.count == 3)
+        #expect(december.cells.first { $0.isToday }?.filled == [.accomplished, .fellShort])
+        #expect(model.streakLine == "12-day streak · longest 21")
     }
 
-    @Test func showsTheCurrentMonthWithStats() async throws {
-        let model = try await loaded()
-        #expect(model.monthTitle == "December")
-        #expect(model.yearTitle == "2026")
-        #expect(model.currentStreak == 12)
-        #expect(model.longestStreak == 21)
-        #expect(model.completeThisMonth == 10)
-        #expect(model.selected == Fixtures.today)
-        #expect(model.selectedEntry.filledPrompts == [.learnt, .accomplished])
-        let cells = model.weeks.flatMap { $0 }.compactMap { $0 }
-        #expect(cells.count == 31)
-        #expect(cells.first { $0.isToday }?.day == Fixtures.today)
-        #expect(cells.filter(\.isFuture).count == 20)
-        #expect(cells.first { $0.day.day == 10 }?.filled.count == 3)
-        #expect(!model.canShowNextMonth)
-    }
-
-    @Test func movesBetweenMonths() async throws {
-        let model = try await loaded()
-        await model.showNextMonth()
-        #expect(model.monthTitle == "December", "no browsing into the future")
-        await model.showPreviousMonth()
-        #expect(model.monthTitle == "November")
-        #expect(model.selected == Fixtures.day("2026-11-30"))
-        #expect(model.completeThisMonth == 3, "Nov 29-30 from the current run plus Nov 1 from the older one")
-        #expect(model.canShowNextMonth)
-        await model.showNextMonth()
-        #expect(model.selected == Fixtures.today)
-    }
-
-    @Test func selectsPastDaysButNotFutureOnes() async throws {
-        let model = try await loaded()
-        await model.select(Fixtures.day("2026-12-10"))
-        #expect(model.selected == Fixtures.day("2026-12-10"))
-        #expect(model.selectedEntry.isComplete)
-        await model.select(Fixtures.day("2026-12-12"))
-        #expect(model.selected == Fixtures.day("2026-12-10"))
-    }
-}
-
-@Suite("Past day")
-@MainActor
-struct DayDetailViewModelTests {
-    @Test func pagesBetweenDaysUpToToday() async throws {
+    @Test func patternStripForTheCurrentMonth() async throws {
         let journal = try Fixtures.journal()
-        try await DemoData.seed(.streak, into: journal)
-        let model = DayDetailViewModel(journal: journal, day: Fixtures.day("2026-12-10"))
+        try await DemoData.seed(.partial, into: journal)
+        let model = CalendarViewModel(journal: journal)
         await model.load()
-        #expect(model.title == "Thursday, Dec 10")
-        #expect(model.entry.isComplete)
-        #expect(!model.isEditable, "past days are locked")
-        #expect(model.previousTitle == "Wednesday, Dec 9")
-        #expect(model.canShowNext)
-        await model.showNext()
-        #expect(model.day == Fixtures.today)
-        #expect(model.entry.isEmpty)
-        #expect(model.isEditable, "today stays editable from the calendar")
-        #expect(!model.canShowNext)
-        await model.showNext()
-        #expect(model.day == Fixtures.today)
-        await model.showPrevious()
-        await model.showPrevious()
-        #expect(model.day == Fixtures.day("2026-12-09"))
+        let patterns = model.patterns
+        #expect(patterns.map(\.label)[0] == "Days complete")
+        #expect(patterns[0].value == "10" && patterns[0].of == "/ 11")
+        #expect(patterns[1].label == "Promises kept")
+        #expect(patterns[1].of == "/ 11")
+        #expect(Int(patterns[1].value)! == model.stats.promisesKept)
+        #expect(patterns[2].value == "planning")
+        #expect(patterns[2].label.hasPrefix("Blocker · "))
+    }
+
+    @Test func anEmptyJournalShowsOnlyThisMonth() async throws {
+        let model = CalendarViewModel(journal: try Fixtures.journal())
+        await model.load()
+        #expect(model.months.map(\.title) == ["December"])
+        #expect(model.streakLine == "Complete a day to start a streak")
+        #expect(model.patterns[1].value == "\u{2014}")
+        #expect(model.patterns[2].label == "No blocker yet")
+    }
+
+    @Test func earlierYearsAreNamed() async throws {
+        let journal = try Fixtures.journal()
+        _ = try await journal.store.save(Fixtures.complete(Fixtures.day("2025-11-20")), at: Fixtures.now)
+        let model = CalendarViewModel(journal: journal)
+        await model.load()
+        #expect(model.months.count == 14)
+        #expect(model.months.last?.title == "November 2025")
+        #expect(model.streakLine == "Longest streak 1 day")
     }
 }

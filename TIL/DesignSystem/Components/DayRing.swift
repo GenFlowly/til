@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One day's progress: a segment per prompt, coloured when that prompt has a bullet.
-/// Learnt starts at 12 o'clock, then Accomplished, then Improvement, clockwise.
+/// One day's progress: a segment per section, coloured when that section has an answer.
+/// Clockwise from 12 o'clock: Accomplished, Fell short, Tomorrow.
 struct DayRing: View {
     enum Size {
         case xl, large, medium, cell, small
@@ -18,16 +18,16 @@ struct DayRing: View {
         }
     }
 
-    let filled: Set<Prompt>
+    let filled: Set<EntrySection>
     var size: Size = .large
 
     var body: some View {
         ZStack {
-            ForEach(Array(Prompt.allCases.enumerated()), id: \.element) { index, prompt in
+            ForEach(Array(EntrySection.allCases.enumerated()), id: \.element) { index, section in
                 Circle()
                     .inset(by: size.lineWidth / 2)
                     .trim(from: 0, to: (120 - size.gapDegrees) / 360)
-                    .stroke(filled.contains(prompt) ? prompt.accent : TILColor.ringTrack,
+                    .stroke(filled.contains(section) ? section.accent : TILColor.ringTrack,
                             style: StrokeStyle(lineWidth: size.lineWidth, lineCap: .round))
                     .rotationEffect(.degrees(-90 + Double(index) * 120))
             }
@@ -38,6 +38,6 @@ struct DayRing: View {
 }
 
 #Preview {
-    HStack { DayRing(filled: [.learnt, .accomplished]); DayRing(filled: Set(Prompt.allCases), size: .small) }
+    HStack { DayRing(filled: [.accomplished, .fellShort]); DayRing(filled: Set(EntrySection.allCases), size: .small) }
         .padding().background(TILColor.bgCanvas)
 }

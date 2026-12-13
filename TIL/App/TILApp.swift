@@ -2,12 +2,12 @@ import SwiftUI
 
 @main
 struct TILApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var boot = AppBootstrap(options: LaunchOptions(arguments: ProcessInfo.processInfo.arguments))
 
     var body: some Scene {
         WindowGroup {
             AppRoot(boot: boot)
-                .preferredColorScheme(boot.options.colorScheme)
         }
     }
 }
@@ -23,9 +23,13 @@ final class AppBootstrap {
     }
 
     let options: LaunchOptions
+    let settings: AppSettings
     private(set) var phase: Phase = .loading
 
-    init(options: LaunchOptions) { self.options = options }
+    init(options: LaunchOptions) {
+        self.options = options
+        settings = AppSettings(defaults: options.makeDefaults())
+    }
 
     func start() async {
         guard case .loading = phase else { return }
@@ -49,6 +53,9 @@ final class AppBootstrap {
         }
         return try SQLiteEntryStore(path: url.path)
     }
+
+    /// A launch argument wins over the Settings choice, so tests can force an appearance.
+    var colorScheme: ColorScheme? { options.colorScheme ?? settings.appearance.colorScheme }
 }
 
 struct AppRoot: View {
@@ -60,11 +67,15 @@ struct AppRoot: View {
             case .loading:
                 SplashView()
             case .ready(let journal):
-                RootView().environment(journal)
+                RootView(autostart: boot.options.autostart)
+                    .environment(journal)
             case .failed(let message):
                 StartupErrorView(message: message)
             }
         }
+        .environment(boot.settings)
+        .environment(AppRouter.shared)
+        .preferredColorScheme(boot.colorScheme)
         .task { await boot.start() }
     }
 }
@@ -74,7 +85,7 @@ struct SplashView: View {
     var body: some View {
         ZStack {
             TILColor.bgCanvas.ignoresSafeArea()
-            DayRing(filled: Set(Prompt.allCases), size: .xl)
+            DayRing(filled: Set(EntrySection.allCases), size: .xl)
         }
         .accessibilityIdentifier("splash")
     }
@@ -95,9 +106,34 @@ struct StartupErrorView: View {
     }
 }
 
+/// Which entry flow to show: the day and the step to start at.
+struct EntryFlowRequest: Identifiable, Equatable {
+    let id = UUID()
+    let day: DayKey
+    let start: EntrySection
+}
+
+/// Lets any screen open the entry flow at a section (Today's Add rows).
+struct OpenEntryFlowAction {
+    let open: @MainActor (EntrySection) -> Void
+    @MainActor func callAsFunction(_ section: EntrySection) { open(section) }
+}
+
+extension EnvironmentValues {
+    @Entry var openEntryFlow = OpenEntryFlowAction { _ in }
+}
+
 struct RootView: View {
     enum Tab: Hashable { case today, calendar }
+    let autostart: Bool
+    @Environment(Journal.self) private var journal
+    @Environment(AppRouter.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab: Tab = .today
+    @State private var flow: EntryFlowRequest?
+    /// The day the flow last opened by itself, so closing it isn't undone by the next foreground.
+    @State private var autostartedDay: DayKey?
+    @State private var shownDay: DayKey?
 
     var body: some View {
         TabView(selection: $tab) {
@@ -109,5 +145,46 @@ struct RootView: View {
                 .tag(Tab.calendar)
         }
         .tint(TILColor.textPrimary)
+        .environment(\.openEntryFlow, OpenEntryFlowAction { section in
+            flow = EntryFlowRequest(day: journal.today, start: section)
+        })
+        .sheet(item: $flow) { request in
+            EntryFlowScreen(request: request) { flow = nil }
+        }
+        .task {
+            shownDay = journal.today
+            await openFlowIfNothingWritten()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            if shownDay != journal.today {
+                shownDay = journal.today
+                journal.touch()
+            }
+            Task { await openFlowIfNothingWritten() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in journal.touch() }
+        .onChange(of: router.entryFlowRequests) { _, _ in
+            Task { await openFlowForQuestion() }
+        }
+    }
+
+    /// Open the app, cursor already in the first field: no home screen in the way on a day with nothing written.
+    private func openFlowIfNothingWritten() async {
+        let today = journal.today
+        guard autostart, flow == nil, autostartedDay != today else { return }
+        guard let entry = try? await journal.entry(for: today), entry.isEmpty else { return }
+        autostartedDay = today
+        tab = .today
+        flow = EntryFlowRequest(day: today, start: .accomplished)
+    }
+
+    /// The daily question was tapped: continue today's entry where it stopped.
+    private func openFlowForQuestion() async {
+        let today = journal.today
+        tab = .today
+        guard flow == nil, let entry = try? await journal.entry(for: today), !entry.isComplete else { return }
+        let start = EntrySection.allCases.first { !entry.filledSections.contains($0) } ?? .accomplished
+        flow = EntryFlowRequest(day: today, start: start)
     }
 }

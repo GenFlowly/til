@@ -8,87 +8,100 @@ struct SQLiteEntryStoreTests {
 
     @Test func emptyDayReadsAsEmpty() async throws {
         let store = try SQLiteEntryStore(path: ":memory:")
-        let entry = try await store.entry(for: Fixtures.today)
-        #expect(entry == DayEntry(day: Fixtures.today))
+        #expect(try await store.entry(for: Fixtures.today) == DayEntry(day: Fixtures.today))
+        #expect(try await store.earliestDay() == nil)
     }
 
-    @Test func savesAndReadsBackInOrder() async throws {
+    @Test func roundTripsEveryFieldAndThePromiseCheck() async throws {
         let store = try SQLiteEntryStore(path: ":memory:")
-        let entry = Fixtures.entry(Fixtures.today, learnt: ["first", "second", "third"], improvement: ["only"])
+        var entry = Fixtures.full(Fixtures.today)
+        entry.promiseCheck = .partly
         _ = try await store.save(entry, at: now)
         let read = try await store.entry(for: Fixtures.today)
-        #expect(read.bullets(for: .learnt).map(\.text) == ["first", "second", "third"])
-        #expect(read.bullets(for: .learnt).map(\.id) == entry.bullets(for: .learnt).map(\.id))
-        #expect(read.bullets(for: .accomplished).isEmpty)
-        #expect(read.bullets(for: .improvement).map(\.text) == ["only"])
+        #expect(read == entry.normalized)
+        #expect(read.promiseCheck == .partly)
+        #expect(read.cause == .planning)
     }
 
     @Test func saveReplacesTheWholeDay() async throws {
         let store = try SQLiteEntryStore(path: ":memory:")
-        _ = try await store.save(Fixtures.entry(Fixtures.today, learnt: ["a", "b"], accomplished: ["c"]), at: now)
-        _ = try await store.save(Fixtures.entry(Fixtures.today, learnt: ["b2"]), at: now)
+        _ = try await store.save(Fixtures.full(Fixtures.today), at: now)
+        _ = try await store.save(Fixtures.entry(Fixtures.today, [.outcome: "only this"]), at: now)
         let read = try await store.entry(for: Fixtures.today)
-        #expect(read.bullets(for: .learnt).map(\.text) == ["b2"])
-        #expect(read.bullets(for: .accomplished).isEmpty)
+        #expect(read.filledFields == [.outcome])
+        #expect(read.value(.outcome) == "only this")
+        #expect(read.promiseCheck == nil)
     }
 
-    @Test func blankBulletsAreNeverStored() async throws {
+    @Test func blankValuesAreNeverStored() async throws {
         let store = try SQLiteEntryStore(path: ":memory:")
-        let receipt = try await store.save(Fixtures.entry(Fixtures.today, learnt: ["  ", " x "], accomplished: ["\n"]), at: now)
-        #expect(receipt.entry.bullets(for: .learnt).map(\.text) == ["x"])
+        let receipt = try await store.save(Fixtures.entry(Fixtures.today, [.outcome: "  ", .helped: " x ", .intended: "\n"]), at: now)
+        #expect(receipt.entry.filledFields == [.helped])
+        #expect(receipt.entry.value(.helped) == "x")
+        #expect(try await store.entry(for: Fixtures.today).filledFields == [.helped])
+    }
+
+    @Test func aDayWithOnlyAPromiseCheckIsKept() async throws {
+        let store = try SQLiteEntryStore(path: ":memory:")
+        _ = try await store.save(Fixtures.entry(Fixtures.today, check: .no), at: now)
         let read = try await store.entry(for: Fixtures.today)
-        #expect(read.filledPrompts == [.learnt])
+        #expect(read.promiseCheck == .no)
+        #expect(read.isEmpty)
+        #expect(try await store.earliestDay() == nil, "a promise check alone isn't writing")
     }
 
     @Test func firstCompletionIsReportedOnce() async throws {
         let store = try SQLiteEntryStore(path: ":memory:")
-        let partial = try await store.save(Fixtures.entry(Fixtures.today, learnt: ["a"], accomplished: ["b"]), at: now)
+        let partial = try await store.save(Fixtures.entry(Fixtures.today, [.outcome: "a", .intended: "b"]), at: now)
         #expect(!partial.firstCompletion)
-        let complete = try await store.save(Fixtures.complete(Fixtures.today), at: now)
-        #expect(complete.firstCompletion)
-        let again = try await store.save(Fixtures.complete(Fixtures.today), at: now)
-        #expect(!again.firstCompletion)
-        _ = try await store.save(Fixtures.entry(Fixtures.today, learnt: ["a"]), at: now)
-        let recompleted = try await store.save(Fixtures.complete(Fixtures.today), at: now)
-        #expect(!recompleted.firstCompletion, "celebrate a day only once, even after it is edited back to complete")
+        #expect(try await store.save(Fixtures.complete(Fixtures.today), at: now).firstCompletion)
+        #expect(!(try await store.save(Fixtures.complete(Fixtures.today), at: now).firstCompletion))
+        _ = try await store.save(Fixtures.entry(Fixtures.today, [.outcome: "a"]), at: now)
+        #expect(!(try await store.save(Fixtures.complete(Fixtures.today), at: now).firstCompletion),
+                "celebrate a day only once, even after it is edited back to complete")
     }
 
-    @Test func completeDaysNeedAllThreePrompts() async throws {
+    @Test func completeDaysNeedAllThreeSections() async throws {
         let store = try SQLiteEntryStore(path: ":memory:")
         _ = try await store.save(Fixtures.complete(Fixtures.day("2026-12-09")), at: now)
-        _ = try await store.save(Fixtures.complete(Fixtures.day("2026-12-10")), at: now)
-        _ = try await store.save(Fixtures.entry(Fixtures.today, learnt: ["a"], accomplished: ["b"]), at: now)
+        _ = try await store.save(Fixtures.full(Fixtures.day("2026-12-10")), at: now)
+        _ = try await store.save(Fixtures.entry(Fixtures.today, [.outcome: "a", .helped: "b", .intended: "c"]), at: now)
         #expect(try await store.completeDays() == [Fixtures.day("2026-12-09"), Fixtures.day("2026-12-10")])
     }
 
-    @Test func readsADateRange() async throws {
+    @Test func readsADateRangeAndTheEarliestDay() async throws {
         let store = try SQLiteEntryStore(path: ":memory:")
         for day in ["2026-11-30", "2026-12-01", "2026-12-31", "2027-01-01"].map(Fixtures.day) {
             _ = try await store.save(Fixtures.complete(day), at: now)
         }
         let december = try await store.entries(from: Fixtures.day("2026-12-01"), through: Fixtures.day("2026-12-31"))
         #expect(Set(december.keys) == [Fixtures.day("2026-12-01"), Fixtures.day("2026-12-31")])
+        #expect(try await store.earliestDay() == Fixtures.day("2026-11-30"))
     }
 
     @Test func keepsAwkwardTextIntact() async throws {
         let store = try SQLiteEntryStore(path: ":memory:")
-        let texts = ["It's \"quoted\" — ✓ 🚀 naïve", "'); DROP TABLE bullets; --", "日本語のメモ", "%_\\ backslash"]
-        _ = try await store.save(Fixtures.entry(Fixtures.today, learnt: texts), at: now)
-        #expect(try await store.entry(for: Fixtures.today).bullets(for: .learnt).map(\.text) == texts)
+        let texts: [EntryField: String] = [.outcome: "It's \"quoted\" — ✓ 🚀 naïve", .helped: "'); DROP TABLE fields; --",
+                                           .intended: "日本語のメモ", .prevented: "%_\\ backslash"]
+        _ = try await store.save(Fixtures.entry(Fixtures.today, texts), at: now)
+        let read = try await store.entry(for: Fixtures.today)
+        for (field, text) in texts { #expect(read.value(field) == text) }
     }
 
-    @Test func everySaveQueuesAnOutboxSnapshot() async throws {
+    @Test func everySaveQueuesAVersion2OutboxSnapshot() async throws {
         let store = try SQLiteEntryStore(path: ":memory:")
-        _ = try await store.save(Fixtures.entry(Fixtures.today, learnt: ["a"]), at: now)
-        _ = try await store.save(Fixtures.complete(Fixtures.today), at: now)
+        _ = try await store.save(Fixtures.entry(Fixtures.today, [.outcome: "a"]), at: now)
+        _ = try await store.save(Fixtures.complete(Fixtures.today, check: .yes), at: now)
         let pending = try await store.pendingChanges(limit: 10)
         #expect(pending.map(\.day) == [Fixtures.today, Fixtures.today])
         #expect(pending[0].sequence < pending[1].sequence)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let snapshot = try decoder.decode(DaySnapshot.self, from: pending[1].payload)
+        #expect(snapshot.schema == 2)
         #expect(snapshot.day == "2026-12-11")
-        #expect(snapshot.bullets["improvement"]?.map(\.text) == ["i"])
+        #expect(snapshot.fields == ["outcome": "o", "cause": "planning", "action": "a"])
+        #expect(snapshot.promiseCheck == "yes")
         #expect(snapshot.completedAt != nil)
         #expect(try decoder.decode(DaySnapshot.self, from: pending[0].payload).completedAt == nil)
         try await store.markSynced(through: pending[0].sequence)
@@ -106,6 +119,50 @@ struct SQLiteEntryStoreTests {
         #expect(try await reopened.entry(for: Fixtures.today).isComplete)
         let db = try SQLiteDatabase(path: path)
         #expect(try db.userVersion == SQLiteEntryStore.schemaVersion)
+    }
+
+    /// A database written by v0 (bullets per prompt) opens in v0.2 with every word kept and streaks unchanged.
+    @Test func migratesAVersion1DatabaseWithoutLosingAWord() async throws {
+        let path = Fixtures.temporaryDatabasePath()
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        do {
+            let db = try SQLiteDatabase(path: path)
+            try SQLiteEntryStore.createVersion1(db)
+            try db.setUserVersion(1)
+            func bullet(_ day: String, _ prompt: String, _ position: Int, _ text: String) throws {
+                try db.run("INSERT INTO bullets (id, day_key, prompt, position, text, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 100, 200)",
+                           [.text(UUID().uuidString), .text(day), .text(prompt), .integer(Int64(position)), .text(text)])
+            }
+            // Inserted out of order: positions decide the order, not insertion.
+            try bullet("2026-12-10", "learnt", 1, "Marking the closure @MainActor fixed it")
+            try bullet("2026-12-10", "learnt", 0, "Actor errors come from the closure")
+            try bullet("2026-12-10", "accomplished", 0, "Finished the streak logic")
+            try bullet("2026-12-10", "improvement", 0, "Start with the hardest task")
+            try bullet("2026-12-11", "accomplished", 0, "Shipped the calendar")
+            try bullet("2026-12-11", "accomplished", 1, "Closed two reviews")
+            try db.run("INSERT INTO days (day_key, completed_at, updated_at) VALUES ('2026-12-10', 150, 200)")
+            try db.run("INSERT INTO days (day_key, completed_at, updated_at) VALUES ('2026-12-11', NULL, 200)")
+        }
+        let store = try SQLiteEntryStore(path: path)
+        let tenth = try await store.entry(for: Fixtures.day("2026-12-10"))
+        #expect(tenth.value(.learnt) == "Actor errors come from the closure; Marking the closure @MainActor fixed it")
+        #expect(tenth.value(.outcome) == "Finished the streak logic")
+        #expect(tenth.value(.action) == "Start with the hardest task")
+        #expect(tenth.isComplete, "complete in v0 stays complete")
+        #expect(tenth.promiseCheck == nil)
+        let eleventh = try await store.entry(for: Fixtures.today)
+        #expect(eleventh.value(.outcome) == "Shipped the calendar; Closed two reviews")
+        #expect(eleventh.filledSections == [.accomplished])
+        #expect(try await store.completeDays() == [Fixtures.day("2026-12-10")])
+        #expect(try await store.earliestDay() == Fixtures.day("2026-12-10"))
+        // Writing after the migration works, and celebrates nothing twice.
+        let resave = try await store.save(tenth, at: now)
+        #expect(!resave.firstCompletion)
+        let db = try SQLiteDatabase(path: path)
+        #expect(try db.userVersion == 2)
+        var legacyRows = 0
+        try db.query("SELECT COUNT(*) FROM bullets") { legacyRows = Int($0.integer(0)) }
+        #expect(legacyRows == 6, "the v0 table is kept untouched")
     }
 
     @Test func concurrentSavesAllLand() async throws {

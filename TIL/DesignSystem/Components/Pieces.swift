@@ -1,65 +1,260 @@
 import SwiftUI
 
-/// Glyph tile for a prompt: tint fill, accent glyph.
-struct PromptTile: View {
-    enum Size { case regular, small }
-    let prompt: Prompt
-    var size: Size = .regular
+// Shared pieces matching the Figma components of the same names. Accent colours mark graphics (dots, rings, bars,
+// carets); text stays in textPrimary or textSecondary so every label meets WCAG AA in both appearances.
 
-    private var side: CGFloat { size == .regular ? 34 : 26 }
-    private var glyph: CGFloat { size == .regular ? 17 : 13 }
-    private var radius: CGFloat { size == .regular ? TILRadius.md : TILRadius.xs }
+/// Above each section of a day: accent dot and small caps title.
+struct SectionHeaderView: View {
+    let section: EntrySection
+    @ScaledMetric(relativeTo: .caption) private var dot: CGFloat = 8
 
     var body: some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(prompt.tint)
-            .frame(width: side, height: side)
-            .overlay(Image(systemName: prompt.symbol).font(.system(size: glyph, weight: .regular)).foregroundStyle(prompt.accent))
-            .accessibilityHidden(true)
+        HStack(spacing: TILSpace.s8) {
+            Circle().fill(section.accent).frame(width: dot, height: dot)
+            Text(section.title.uppercased())
+                .font(TILFont.label)
+                .tracking(0.6)
+                .foregroundStyle(TILColor.textSecondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(section.title)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// Before each prompt label in the editor: an accent ring, then a tinted check once the prompt has a bullet.
-struct SectionMarker: View {
-    let prompt: Prompt
-    let done: Bool
+/// Small caps label above an answer ("OUTCOME").
+struct FieldLabel: View {
+    let text: String
+    var emphasized = false
 
     var body: some View {
-        ZStack {
-            if done {
-                Circle().fill(prompt.tint)
-                Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(prompt.accent)
-            } else {
-                Circle().strokeBorder(prompt.accent, lineWidth: 1.5)
+        Text(text.uppercased())
+            .font(TILFont.label)
+            .tracking(0.6)
+            .foregroundStyle(emphasized ? TILColor.textPrimary : TILColor.textSecondary)
+    }
+}
+
+/// A cause for falling short. Selected: tinted fill and accent border.
+struct CauseChip: View {
+    let cause: Cause
+    let selected: Bool
+    var action: (() -> Void)?
+
+    var body: some View {
+        let label = Text(cause.title)
+            .font(selected ? TILFont.footnoteEmphasized : TILFont.footnote)
+            .foregroundStyle(selected ? TILColor.textPrimary : TILColor.textSecondary)
+            .padding(.horizontal, TILSpace.s12)
+            .padding(.vertical, TILSpace.s6)
+            .background(selected ? TILColor.tintLearnt : .clear, in: Capsule())
+            .overlay(Capsule().strokeBorder(selected ? TILColor.accentLearnt : TILColor.borderHairline, lineWidth: 1))
+        if let action {
+            Button(action: action) { label.frame(minHeight: 44).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(cause.title)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("cause.\(cause.rawValue)")
+        } else {
+            label
+        }
+    }
+}
+
+/// Yes / Partly / No for yesterday's promise.
+struct ChoiceButton: View {
+    let title: String
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(TILFont.subheadEmphasized)
+                .foregroundStyle(TILColor.textPrimary)
+                .padding(.horizontal, TILSpace.s14)
+                .frame(minWidth: 44, minHeight: 36)
+                .background(TILColor.bgSurface, in: RoundedRectangle(cornerRadius: TILRadius.md, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: TILRadius.md, style: .continuous).strokeBorder(TILColor.borderHairline))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// A finished step collapsed to one line: accent check and the answer.
+struct AnsweredRow: View {
+    let color: Color
+    let text: String
+    var identifier: String?
+    @ScaledMetric(relativeTo: .subheadline) private var mark: CGFloat = 16
+    @Environment(\.dynamicTypeSize) private var dynamicType
+
+    var body: some View {
+        HStack(alignment: dynamicType.isAccessibilitySize ? .top : .center, spacing: TILSpace.s8) {
+            ZStack {
+                Circle().fill(color)
+                Image(systemName: "checkmark").font(.system(size: mark * 0.55, weight: .bold)).foregroundStyle(TILColor.bgCanvas)
+            }
+            .frame(width: mark, height: mark)
+            .accessibilityHidden(true)
+            // One line keeps the context compact; at accessibility sizes the whole answer wraps instead of truncating.
+            Text(text)
+                .font(TILFont.subhead)
+                .foregroundStyle(TILColor.textSecondary)
+                .lineLimit(dynamicType.isAccessibilitySize ? nil : 1)
+                .truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: dynamicType.isAccessibilitySize)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(identifier ?? "")
+    }
+}
+
+/// The if-then promise: eyebrow, sentence, and how to tell it's done. Accent bar on the leading edge.
+struct PromiseCard: View {
+    let eyebrow: String
+    let promise: TomorrowPromise
+    var identifier = "promise.card"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: TILSpace.s6) {
+            FieldLabel(text: eyebrow)
+            Text(promise.sentence)
+                .font(TILFont.headline)
+                .foregroundStyle(TILColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let done = promise.doneWhenSentence {
+                Text(done).font(TILFont.footnote).foregroundStyle(TILColor.textSecondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(width: 18, height: 18)
+        .padding(.vertical, TILSpace.s12)
+        .padding(.horizontal, TILSpace.s16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .leading) { Rectangle().fill(TILColor.accentNext).frame(width: 4) }
+        .card()
+        .clipShape(RoundedRectangle(cornerRadius: TILRadius.lg, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// Quiet countdown: a ring that fills as the timebox is used, and the time left.
+struct TimerRing: View {
+    /// 0 at the start, 1 when the time is up.
+    let progress: Double
+    let text: String
+    @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 16
+
+    var body: some View {
+        HStack(spacing: TILSpace.s6) {
+            ZStack {
+                Circle().stroke(TILColor.ringTrack, lineWidth: 2)
+                Circle().trim(from: 0, to: max(0.001, min(1, progress)))
+                    .stroke(TILColor.accentDone, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: size, height: size)
+            Text(text).font(TILFont.footnoteEmphasized).foregroundStyle(TILColor.textSecondary).monospacedDigit()
+        }
+        // A countdown updates every second, so assistive tech treats it as live: give it a full-size target.
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityLabel("Time left")
+        .accessibilityValue(text)
+        .accessibilityIdentifier("flow.timer")
+    }
+}
+
+/// Three dots for the three steps, coloured up to the current one.
+struct ProgressDots: View {
+    let current: EntrySection
+    @ScaledMetric(relativeTo: .caption) private var dot: CGFloat = 7
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(EntrySection.allCases) { section in
+                if section.step <= current.step {
+                    Circle().fill(section.accent).frame(width: dot, height: dot)
+                } else {
+                    Circle().strokeBorder(TILColor.textSecondary.opacity(0.45), lineWidth: 1.5).frame(width: dot, height: dot)
+                }
+            }
+        }
         .accessibilityHidden(true)
     }
 }
 
-/// A read-only bullet: accent dot aligned to the first line of text.
-struct BulletText: View {
-    enum Style { case body, callout }
-    let prompt: Prompt
-    let text: String
-    var style: Style = .callout
-    @Environment(\.dynamicTypeSize) private var dynamicType
-    @ScaledMetric(relativeTo: .subheadline) private var calloutDot: CGFloat = 5
-    @ScaledMetric(relativeTo: .body) private var bodyDot: CGFloat = 6
+/// Sits on top of the keyboard in the entry flow: where you are, and Next or Done.
+struct StepBar: View {
+    let label: String
+    let actionTitle: String
+    let action: () -> Void
 
     var body: some View {
-        let font: UIFont.TextStyle = style == .body ? .body : .subheadline
-        let dot: CGFloat = style == .body ? bodyDot : calloutDot
-        HStack(alignment: .top, spacing: TILSpace.s12) {
-            Circle().fill(prompt.accent).frame(width: dot, height: dot)
-                .padding(.top, (textLineHeight(for: font, dynamicType) - dot) / 2)
-            Text(text)
-                .font(style == .body ? TILFont.body : TILFont.callout)
+        HStack {
+            Text(label).font(TILFont.subhead).foregroundStyle(TILColor.textSecondary).accessibilityIdentifier("flow.step")
+            Spacer()
+            Button(actionTitle, action: action)
+                .font(TILFont.headline)
                 .foregroundStyle(TILColor.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 44, minHeight: 44)
+                .accessibilityIdentifier("flow.next")
         }
+        .padding(.horizontal, TILSpace.s16)
+        .frame(minHeight: 44)
+        .background(TILColor.accessoryBg)
+        .overlay(alignment: .top) { Rectangle().fill(TILColor.accessoryBorder).frame(height: 1) }
+    }
+}
+
+/// Short-lived confirmation with an action, above the tab bar.
+struct ToastView: View {
+    let message: String
+    let actionTitle: String
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: TILSpace.s16) {
+            Text(message).font(TILFont.subhead).foregroundStyle(TILColor.bgCanvas).lineLimit(2)
+                .accessibilityIdentifier("toast.message")
+            Spacer(minLength: 0)
+            Button(actionTitle, action: action)
+                .font(TILFont.subheadEmphasized)
+                .foregroundStyle(TILColor.bgCanvas)
+                .frame(minWidth: 44, minHeight: 44)
+                .accessibilityIdentifier("toast.action")
+        }
+        .padding(.leading, TILSpace.s16)
+        .padding(.trailing, TILSpace.s8)
+        .background(TILColor.textPrimary, in: RoundedRectangle(cornerRadius: TILRadius.lg, style: .continuous))
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Full-width secondary button (Close on the Saved screen).
+struct WideButton: View {
+    let title: String
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(TILFont.headline)
+                .foregroundStyle(TILColor.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(TILColor.bgSurface, in: RoundedRectangle(cornerRadius: TILRadius.lg, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: TILRadius.lg, style: .continuous).strokeBorder(TILColor.borderHairline))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -80,22 +275,5 @@ struct StreakPill: View {
 struct Hairline: View {
     var body: some View {
         Rectangle().fill(TILColor.borderHairline).frame(height: 1).accessibilityHidden(true)
-    }
-}
-
-/// One number in the calendar stats card.
-struct StatView: View {
-    let value: Int
-    let label: String
-    @ScaledMetric(relativeTo: .title2) private var size: CGFloat = 24
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: TILSpace.s2) {
-            Text("\(value)").font(.system(size: size, weight: .bold, design: .rounded)).foregroundStyle(TILColor.textPrimary)
-            Text(label).font(TILFont.caption).foregroundStyle(TILColor.textSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(EdgeInsets(top: 12, leading: 14, bottom: 10, trailing: 14))
-        .accessibilityElement(children: .combine)
     }
 }

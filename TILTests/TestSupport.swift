@@ -28,16 +28,20 @@ enum Fixtures {
 
     static func day(_ string: String) -> DayKey { DayKey(string: string)! }
 
-    static func entry(_ day: DayKey, learnt: [String] = [], accomplished: [String] = [], improvement: [String] = []) -> DayEntry {
-        DayEntry(day: day, bullets: [
-            .learnt: learnt.map { Bullet(text: $0) },
-            .accomplished: accomplished.map { Bullet(text: $0) },
-            .improvement: improvement.map { Bullet(text: $0) },
-        ])
+    static func entry(_ day: DayKey, _ values: [EntryField: String] = [:], check: PromiseCheck? = nil) -> DayEntry {
+        DayEntry(day: day, values: values, promiseCheck: check)
     }
 
-    static func complete(_ day: DayKey) -> DayEntry {
-        entry(day, learnt: ["l"], accomplished: ["a"], improvement: ["i"])
+    /// One answer in each section.
+    static func complete(_ day: DayKey, check: PromiseCheck? = nil) -> DayEntry {
+        entry(day, [.outcome: "o", .cause: "planning", .action: "a"], check: check)
+    }
+
+    /// A full day: every field the flow asks.
+    static func full(_ day: DayKey) -> DayEntry {
+        entry(day, [.outcome: "Shipped the fix", .helped: "Pairing", .intended: "Finish the migration", .cause: "planning",
+                    .prevented: "Estimated 2h, took 6", .trigger: "standup ends", .action: "open the hardest ticket first",
+                    .doneWhen: "the ticket has a PR by 3pm"])
     }
 
     static func temporaryDatabasePath() -> String {
@@ -48,6 +52,13 @@ enum Fixtures {
     static func journal(store: (any EntryStore)? = nil, clock: TestClock = TestClock(now), memory: any MemoryService = NoMemory()) throws -> Journal {
         Journal(store: try store ?? SQLiteEntryStore(path: ":memory:"), memory: memory, clock: clock.clock, calendar: calendar)
     }
+
+    static func defaults() -> UserDefaults {
+        let suite = "til-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        return defaults
+    }
 }
 
 actor RecordingMemory: MemoryService {
@@ -55,13 +66,26 @@ actor RecordingMemory: MemoryService {
     func remember(_ entry: DayEntry) async { remembered.append(entry) }
 }
 
-/// A store whose writes fail, for error paths.
+/// A store whose reads and writes fail, for error paths.
 struct BrokenStore: EntryStore {
     struct Failure: Error {}
     func entry(for day: DayKey) async throws -> DayEntry { throw Failure() }
     func entries(from start: DayKey, through end: DayKey) async throws -> [DayKey: DayEntry] { throw Failure() }
     func completeDays() async throws -> Set<DayKey> { throw Failure() }
+    func earliestDay() async throws -> DayKey? { throw Failure() }
     func save(_ entry: DayEntry, at date: Date) async throws -> SaveReceipt { throw Failure() }
     func pendingChanges(limit: Int) async throws -> [PendingChange] { throw Failure() }
     func markSynced(through sequence: Int64) async throws { throw Failure() }
+}
+
+/// Records what Settings asked of the notification centre.
+actor FakeScheduler: DailyQuestionScheduler {
+    let grants: Bool
+    private(set) var scheduled: [Int] = []
+    private(set) var cancels = 0
+    private(set) var requests = 0
+    init(grants: Bool) { self.grants = grants }
+    func requestAuthorization() async -> Bool { requests += 1; return grants }
+    func schedule(minutesAfterMidnight: Int) async { scheduled.append(minutesAfterMidnight) }
+    func cancel() async { cancels += 1 }
 }

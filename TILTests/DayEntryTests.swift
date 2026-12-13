@@ -3,38 +3,76 @@ import Testing
 
 @Suite("DayEntry")
 struct DayEntryTests {
-    @Test func blankBulletsDoNotCountAsFilled() {
-        let entry = Fixtures.entry(Fixtures.today, learnt: ["  ", "\n"], accomplished: ["Shipped"])
-        #expect(entry.filledPrompts == [.accomplished])
+    @Test func anyFieldFillsItsSection() {
+        #expect(Fixtures.entry(Fixtures.today, [.helped: "Pairing"]).filledSections == [.accomplished])
+        #expect(Fixtures.entry(Fixtures.today, [.cause: "energy"]).filledSections == [.fellShort])
+        #expect(Fixtures.entry(Fixtures.today, [.doneWhen: "PR by 3"]).filledSections == [.tomorrow])
+        #expect(Fixtures.entry(Fixtures.today, [.learnt: "v0 note"]).filledSections == [.fellShort], "migrated notes fill Fell short")
+    }
+
+    @Test func blankValuesDoNotCount() {
+        let entry = Fixtures.entry(Fixtures.today, [.outcome: "  ", .intended: "\n", .action: "Ship"])
+        #expect(entry.filledSections == [.tomorrow])
         #expect(!entry.isComplete)
         #expect(!entry.isEmpty)
+        #expect(Fixtures.entry(Fixtures.today, [.outcome: " "]).isEmpty)
     }
 
-    @Test func completeNeedsAllThree() {
+    @Test func completeNeedsAllThreeSections() {
         #expect(Fixtures.complete(Fixtures.today).isComplete)
-        #expect(!Fixtures.entry(Fixtures.today, learnt: ["a"], accomplished: ["b"]).isComplete)
+        #expect(!Fixtures.entry(Fixtures.today, [.outcome: "a", .intended: "b"]).isComplete)
     }
 
-    @Test func normalizedTrimsAndDropsBlanksButKeepsIDs() {
-        let kept = Bullet(text: "  keep me \n")
-        let entry = DayEntry(day: Fixtures.today, bullets: [.learnt: [kept, Bullet(text: "   ")], .improvement: [Bullet(text: "")]])
+    @Test func aPromiseCheckAloneIsNotWriting() {
+        let entry = Fixtures.entry(Fixtures.today, check: .yes)
+        #expect(entry.isEmpty)
+        #expect(entry.filledSections.isEmpty)
+    }
+
+    @Test func normalizedTrimsAndDropsBlanksAndUnknownCauses() {
+        let entry = Fixtures.entry(Fixtures.today, [.outcome: "  keep me \n", .helped: "   ", .cause: "laziness"], check: .partly)
         let normalized = entry.normalized
-        #expect(normalized.bullets(for: .learnt) == [Bullet(id: kept.id, text: "keep me")])
-        #expect(normalized.bullets(for: .improvement).isEmpty)
-        #expect(normalized.isEmpty == false)
+        #expect(normalized.value(.outcome) == "keep me")
+        #expect(!normalized.has(.helped))
+        #expect(!normalized.has(.cause), "only the five causes are stored")
+        #expect(normalized.promiseCheck == .partly)
+        #expect(Fixtures.entry(Fixtures.today, [.cause: " skill "]).normalized.cause == .skill)
     }
 
-    @Test func settingNoBulletsClearsThePrompt() {
+    @Test func settingEmptyTextRemovesTheField() {
         var entry = Fixtures.complete(Fixtures.today)
-        entry.setBullets([], for: .learnt)
-        #expect(entry.filledPrompts == [.accomplished, .improvement])
+        entry.set(.outcome, "")
+        #expect(entry.filledSections == [.fellShort, .tomorrow])
+        entry.remove(.cause)
+        #expect(entry.filledSections == [.tomorrow])
     }
 
-    @Test func promptOrderIsFixed() {
-        #expect(Prompt.allCases == [.learnt, .accomplished, .improvement])
-        #expect(Prompt.learnt.next == .accomplished)
-        #expect(Prompt.improvement.next == nil)
-        #expect(Prompt.learnt.previous == nil)
-        #expect(Prompt.allCases.map(\.rawValue) == ["learnt", "accomplished", "improvement"])
+    @Test func promiseSentence() {
+        let both = Fixtures.entry(Fixtures.today, [.trigger: "standup ends", .action: "open the hardest ticket first.", .doneWhen: "PR by 3pm"])
+        #expect(both.promise?.sentence == "If standup ends, I will open the hardest ticket first.")
+        #expect(both.promise?.doneWhenSentence == "Done when PR by 3pm.")
+        #expect(Fixtures.entry(Fixtures.today, [.action: "write the test first"]).promise?.sentence == "I will write the test first.")
+        #expect(Fixtures.entry(Fixtures.today, [.trigger: "lunch ends"]).promise?.sentence == "If lunch ends\u{2026}")
+        #expect(Fixtures.entry(Fixtures.today, [.doneWhen: "done"]).promise == nil, "no promise without a trigger or an action")
+    }
+
+    @Test func summariesForAnsweredRows() {
+        let entry = Fixtures.full(Fixtures.today)
+        #expect(entry.summary(of: .accomplished) == "Shipped the fix · Pairing")
+        #expect(entry.summary(of: .fellShort) == "planning · Estimated 2h, took 6")
+        #expect(entry.summary(of: .tomorrow) == "If standup ends, I will open the hardest ticket first.")
+        #expect(Fixtures.entry(Fixtures.today, [.intended: "Ship it"]).summary(of: .fellShort) == "Ship it")
+    }
+
+    @Test func sectionAndFieldOrderIsFixed() {
+        #expect(EntrySection.allCases == [.accomplished, .fellShort, .tomorrow])
+        #expect(EntrySection.accomplished.next == .fellShort && EntrySection.tomorrow.next == nil)
+        #expect(EntrySection.fellShort.previous == .accomplished)
+        #expect(EntrySection.accomplished.textFields == [.outcome, .helped])
+        #expect(EntrySection.fellShort.textFields == [.intended, .prevented])
+        #expect(EntrySection.tomorrow.textFields == [.trigger, .action, .doneWhen])
+        #expect(EntrySection.fellShort.fields.contains(.cause) && !EntrySection.fellShort.fields.contains(.learnt))
+        #expect(EntryField.allCases.map(\.rawValue) == ["outcome", "helped", "learnt", "intended", "cause", "prevented",
+                                                       "trigger", "action", "done_when"], "raw values are persisted")
     }
 }

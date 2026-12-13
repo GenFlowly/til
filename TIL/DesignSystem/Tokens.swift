@@ -13,6 +13,7 @@ enum TILColor {
     static let accentLearnt = Color(.accentLearnt)
     static let accentDone = Color(.accentDone)
     static let accentNext = Color(.accentNext)
+    static let accentDestructive = Color(.accentDestructive)
     static let tintLearnt = Color(.tintLearnt)
     static let tintDone = Color(.tintDone)
     static let tintNext = Color(.tintNext)
@@ -26,6 +27,8 @@ enum TILColor {
 enum TILFont {
     static let largeTitle = Font.system(.largeTitle, design: .rounded, weight: .bold)
     static let title = Font.system(.title, design: .rounded, weight: .bold)
+    /// Entry-flow questions and calendar month names (Figma "Heading/Stat").
+    static let question = Font.system(.title2, design: .rounded, weight: .bold)
     static let headline = Font.system(.headline)
     static let body = Font.system(.body)
     static let callout = Font.system(.subheadline)
@@ -34,6 +37,8 @@ enum TILFont {
     static let footnoteEmphasized = Font.system(.footnote, weight: .semibold)
     static let footnote = Font.system(.footnote, weight: .medium)
     static let caption = Font.system(.caption, weight: .medium)
+    /// Small caps labels ("OUTCOME", "FELL SHORT").
+    static let label = Font.system(.caption, weight: .bold)
 }
 
 enum TILSpace {

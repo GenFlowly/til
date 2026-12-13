@@ -17,7 +17,19 @@ struct AccessibilityColorTests {
         ("accentLearnt", "bgCanvas", .graphic), ("accentLearnt", "bgSurface", .graphic), ("accentLearnt", "tintLearnt", .graphic),
         ("accentDone", "bgCanvas", .graphic), ("accentDone", "bgSurface", .graphic), ("accentDone", "tintDone", .graphic),
         ("accentNext", "bgCanvas", .graphic), ("accentNext", "bgSurface", .graphic), ("accentNext", "tintNext", .graphic),
+        // v0.2: swipe-to-delete button, undo toast, and the check glyph on answered rows.
+        ("accentDestructive", "bgSurface", .graphic), ("accentDestructive", "bgCanvas", .graphic),
+        ("bgCanvas", "textPrimary", .text),
+        ("bgCanvas", "accentDone", .graphic), ("bgCanvas", "accentLearnt", .graphic), ("bgCanvas", "accentNext", .graphic),
     ]
+
+    /// iOS draws the swipe action's glyph and label in white on the tint.
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark])
+    func whiteOnDestructiveIsReadable(_ style: UIUserInterfaceStyle) throws {
+        let traits = UITraitCollection(userInterfaceStyle: style)
+        let red = try #require(UIColor(named: "accentDestructive", in: .main, compatibleWith: traits)).resolvedColor(with: traits)
+        #expect(Self.ratio(.white, red) >= 4.5)
+    }
 
     static func luminance(_ color: UIColor) -> Double {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0

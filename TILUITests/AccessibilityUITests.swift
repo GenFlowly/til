@@ -1,47 +1,64 @@
 import XCTest
 
-/// Apple's automated accessibility audit on every screen, in light, dark and the largest text size.
+/// E13: Apple's automated accessibility audit on every screen, in light, dark and the largest text size.
 final class AccessibilityUITests: TILUITestCase {
     private func walkAllScreens(_ label: String) throws {
+        // The streak seed leaves today empty, so the flow opens by itself with yesterday's promise.
+        waitForFocus(field("outcome"))
+        screenshot("flow-step1-\(label)")
+        try audit("Flow step 1 (\(label))")
+        app.buttons["flow.promise.yes"].tap()
+        app.typeText("Shipped the fix\nPairing")
+        nextButton.tap()
+        waitForFocus(field("intended"))
+        screenshot("flow-step2-\(label)")
+        try audit("Flow step 2 (\(label))")
+        app.buttons["cause.energy"].tap()
+        nextButton.tap()
+        waitForFocus(field("trigger"))
+        app.typeText("standup ends\nopen the hardest ticket first")
+        screenshot("flow-step3-\(label)")
+        try audit("Flow step 3 (\(label))")
+        nextButton.tap()
+        XCTAssertTrue(app.staticTexts["saved.title"].waitForExistence(timeout: 6))
+        sleep(2)
+        screenshot("saved-\(label)")
+        try audit("Saved (\(label))")
+        app.buttons["saved.close"].tap()
+
+        XCTAssertTrue(todayTitle.waitForExistence(timeout: 6))
         screenshot("today-\(label)")
         try audit("Today (\(label))")
 
-        row("improvement").tap()
-        waitForFocus(bullet("improvement", 0))
-        screenshot("editor-\(label)")
-        try audit("Editor (\(label))")
-        app.typeText("Finish")
-        saveButton.tap()
-        XCTAssertTrue(app.staticTexts["complete.title"].waitForExistence(timeout: 5))
-        sleep(2)
-        screenshot("complete-\(label)")
-        try audit("Day complete (\(label))")
-        app.buttons["complete.done"].tap()
-
         tab("Calendar").tap()
-        XCTAssertTrue(app.staticTexts["calendar.month"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["calendar.title"].waitForExistence(timeout: 5))
         screenshot("calendar-\(label)")
         try audit("Calendar (\(label))")
 
         app.buttons["calendar.day.2026-12-10"].tap()
-        app.buttons["calendar.selected"].tap()
-        XCTAssertTrue(app.staticTexts["detail.title"].waitForExistence(timeout: 5))
-        screenshot("past-day-\(label)")
-        try audit("Past day (\(label))")
+        XCTAssertTrue(app.staticTexts["day.title"].waitForExistence(timeout: 5))
+        screenshot("day-\(label)")
+        try audit("Day (\(label))")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["calendar.settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        screenshot("settings-\(label)")
+        try audit("Settings (\(label))")
     }
 
     func testLightAppearance() throws {
-        launch(seed: "partial", appearance: "light")
+        launch(seed: "streak", appearance: "light")
         try walkAllScreens("light")
     }
 
     func testDarkAppearance() throws {
-        launch(seed: "partial", appearance: "dark")
+        launch(seed: "streak", appearance: "dark")
         try walkAllScreens("dark")
     }
 
     func testLargestAccessibilityTextSize() throws {
-        launch(seed: "partial", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        launch(seed: "streak", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         try walkAllScreens("ax-xxxl")
     }
 }
