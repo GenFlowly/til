@@ -41,13 +41,17 @@ final class Journal {
     let memory: any MemoryService
     let clock: AppClock
     let calendar: Calendar
+    /// Told about every change made here, so iCloud can pick it up.
+    let listener: any JournalListener
     private(set) var revision = 0
 
-    init(store: any EntryStore, memory: any MemoryService = NoMemory(), clock: AppClock = .system, calendar: Calendar = .autoupdatingCurrent) {
+    init(store: any EntryStore, memory: any MemoryService = NoMemory(), clock: AppClock = .system,
+         calendar: Calendar = .autoupdatingCurrent, listener: any JournalListener = NoListener()) {
         self.store = store
         self.memory = memory
         self.clock = clock
         self.calendar = calendar
+        self.listener = listener
     }
 
     var today: DayKey { DayKey(date: clock.now(), calendar: calendar) }
@@ -88,8 +92,16 @@ final class Journal {
         }
         let receipt = try await store.save(entry, at: clock.now())
         revision += 1
+        await listener.dayChanged(entry.day)
         await memory.remember(receipt.entry)
         return receipt
+    }
+
+    /// "Delete all entries": every day on this device, and through the listener every copy in iCloud.
+    func deleteEverything() async throws {
+        try await store.deleteAll()
+        revision += 1
+        await listener.everythingDeleted()
     }
 
     /// The promise made yesterday, when there is one.

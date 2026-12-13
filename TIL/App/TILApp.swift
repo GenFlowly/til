@@ -18,7 +18,7 @@ struct TILApp: App {
 final class AppBootstrap {
     enum Phase {
         case loading
-        case ready(Journal)
+        case ready(Journal, CloudSync)
         case failed(String)
     }
 
@@ -37,9 +37,11 @@ final class AppBootstrap {
         JournalExport.removeFiles()
         do {
             let store = try Self.openStore(options)
-            let journal = Journal(store: store, clock: options.clock, calendar: options.calendar)
+            let cloud = options.makeCloud(store: store)
+            let journal = Journal(store: store, clock: options.clock, calendar: options.calendar, listener: cloud)
             if let seed = options.seed { try await DemoData.seed(seed, into: journal) }
-            phase = .ready(journal)
+            phase = .ready(journal, cloud)
+            await cloud.start(journal: journal)
         } catch {
             phase = .failed(String(describing: error))
         }
@@ -68,9 +70,10 @@ struct AppRoot: View {
             switch boot.phase {
             case .loading:
                 SplashView()
-            case .ready(let journal):
+            case .ready(let journal, let cloud):
                 RootView(autostart: boot.options.autostart)
                     .environment(journal)
+                    .environment(cloud)
             case .failed(let message):
                 StartupErrorView(message: message)
             }
@@ -131,11 +134,14 @@ struct RootView: View {
     @Environment(Journal.self) private var journal
     @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(CloudSync.self) private var cloud
     @State private var tab: Tab = .today
     @State private var flow: EntryFlowRequest?
     /// The day the flow last opened by itself, so closing it isn't undone by the next foreground.
     @State private var autostartedDay: DayKey?
     @State private var shownDay: DayKey?
+    /// How many days a first download brought back, shown once before the daily question opens.
+    @State private var restoredDays: Int?
 
     var body: some View {
         TabView(selection: $tab) {
@@ -159,6 +165,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
+            Task { await cloud.refresh() }
             if shownDay != journal.today {
                 shownDay = journal.today
                 journal.touch()
@@ -169,12 +176,35 @@ struct RootView: View {
         .onChange(of: router.entryFlowRequests) { _, _ in
             Task { await openFlowForQuestion() }
         }
+        .onChange(of: cloud.restore) { _, restore in
+            if case .restored(let days) = restore {
+                restoredDays = days
+                cloud.restoreAcknowledged()
+            } else {
+                Task { await openFlowIfNothingWritten() }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let days = restoredDays {
+                ToastView(message: "\(days) \(days == 1 ? "day" : "days") restored from iCloud", systemImage: "checkmark.icloud")
+                    .padding(.horizontal, TILSpace.s24)
+                    .padding(.bottom, 64)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task {
+                        try? await Task.sleep(for: .seconds(2.5))
+                        restoredDays = nil
+                        await openFlowIfNothingWritten()
+                    }
+            }
+        }
+        .animation(.default, value: restoredDays)
     }
 
     /// Open the app, cursor already in the first field: no home screen in the way on a day with nothing written.
     private func openFlowIfNothingWritten() async {
         let today = journal.today
-        guard autostart, flow == nil, autostartedDay != today else { return }
+        // On a new iPhone the question waits for iCloud, so it never asks about a day written on the old phone.
+        guard autostart, flow == nil, autostartedDay != today, !cloud.isWaitingForDownload, restoredDays == nil else { return }
         guard let entry = try? await journal.entry(for: today), entry.isEmpty else { return }
         autostartedDay = today
         tab = .today

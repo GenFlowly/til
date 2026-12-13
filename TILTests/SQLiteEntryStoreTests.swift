@@ -204,8 +204,9 @@ struct SQLiteEntryStoreTests {
         let resave = try await store.save(tenth, at: now)
         #expect(!resave.firstCompletion)
         let db = try SQLiteDatabase(path: path)
-        #expect(try db.userVersion == 3)
-        #expect(try Self.tables(db) == ["days", "fields", "pending_days"], "the v0 bullets were copied, then removed")
+        #expect(try db.userVersion == SQLiteEntryStore.schemaVersion)
+        #expect(try Self.tables(db) == ["cleared_fields", "cloud_records", "days", "fields", "pending_days", "sync_values"],
+                "the v0 bullets were copied, then removed")
     }
 
     static func tables(_ db: SQLiteDatabase) throws -> [String] {

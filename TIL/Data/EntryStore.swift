@@ -41,4 +41,6 @@ protocol EntryStore: Sendable {
     /// Changed days, longest-waiting first.
     func pendingChanges(limit: Int) async throws -> [PendingChange]
     func markSynced(_ changes: [PendingChange]) async throws
+    /// "Delete all entries": every day, everything waiting to sync, and the iCloud bookkeeping.
+    func deleteAll() async throws
 }

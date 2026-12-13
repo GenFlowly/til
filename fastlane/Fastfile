@@ -99,7 +99,9 @@ platform :ios do
       export_team_id: TEAM_ID,
       export_options: {
         signingStyle: "manual",
-        provisioningProfiles: { APP_IDENTIFIER => profile_name }
+        provisioningProfiles: { APP_IDENTIFIER => profile_name },
+        # TestFlight and App Store builds talk to the Production CloudKit environment.
+        iCloudContainerEnvironment: "Production"
       },
       xcargs: signing
     )

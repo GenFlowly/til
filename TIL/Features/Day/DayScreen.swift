@@ -3,8 +3,12 @@ import UIKit
 
 /// The Today tab.
 struct TodayScreen: View {
+    @Environment(CloudSync.self) private var cloud
+
     var body: some View {
-        NavigationStack { DayScreen(day: nil) }
+        NavigationStack {
+            if cloud.isWaitingForDownload { RestoreScreen() } else { DayScreen(day: nil) }
+        }
     }
 }
 

@@ -4,10 +4,12 @@ import SwiftUI
 struct SettingsScreen: View {
     @Environment(AppSettings.self) private var settings
     @Environment(Journal.self) private var journal
+    @Environment(CloudSync.self) private var cloud
     @Environment(\.dismiss) private var dismiss
     /// nil until checked; Export only shows once there is something to export.
     @State private var hasEntries: Bool?
     @State private var exporting = false
+    @State private var confirmingDelete = false
 
     var body: some View {
         @Bindable var settings = settings
@@ -70,8 +72,10 @@ struct SettingsScreen: View {
                         }
                     }
 
-                    group("Data", note: "A Markdown file of every day, to keep or share.") {
+                    group("Data", note: CloudStatusText.footnote(cloud.status)) {
                         card {
+                            CloudStatusRow(status: cloud.status, now: journal.clock.now())
+                            Hairline().padding(.leading, TILSpace.s16)
                             if hasEntries != false {
                                 Button { Task { await export() } } label: {
                                     HStack {
@@ -94,6 +98,20 @@ struct SettingsScreen: View {
                             }
                         }
                     }
+
+                    if hasEntries == true {
+                        card {
+                            Button { confirmingDelete = true } label: {
+                                Text("Delete all entries")
+                                    .foregroundStyle(TILColor.textDestructive)
+                                    .padding(.horizontal, TILSpace.s16)
+                                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("settings.deleteAll")
+                        }
+                    }
                 }
                 .font(TILFont.body)
                 .padding(.horizontal, TILSpace.s20)
@@ -110,6 +128,21 @@ struct SettingsScreen: View {
         }
         .tint(TILColor.textPrimary)
         .task { hasEntries = (try? await journal.earliestDay()) != nil }
+        .alert("Delete all entries?", isPresented: $confirmingDelete) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) { Task { await deleteAll() } }
+        } message: {
+            Text(CloudStatusText.deleteMessage(cloud.status))
+        }
+    }
+
+    private func deleteAll() async {
+        do {
+            try await journal.deleteEverything()
+            hasEntries = false
+        } catch {
+            hasEntries = (try? await journal.earliestDay()) != nil
+        }
     }
 
     /// Small caps caption, the controls, and a footnote, as in the Figma Settings sheet.

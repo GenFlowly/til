@@ -19,6 +19,8 @@ class TILUITestCase: XCTestCase {
         if let seed { arguments += ["-til-seed", seed] }
         if let appearance { arguments += ["-til-appearance", appearance] }
         if !autostart { arguments.append("-til-no-autostart") }
+        // iCloud stays out of the way unless a test asks for a state; the first value of a flag wins.
+        if !extra.contains("-til-cloud") { arguments += ["-til-cloud", "off"] }
         app.launchArguments = arguments + extra
         app.launch()
         let first = NSPredicate { _, _ in self.flowQuestion.exists || self.app.staticTexts["today.title"].exists }
@@ -142,6 +144,15 @@ class TILUITestCase: XCTestCase {
         let navBarFade = navBarFrame == .zero ? .zero : CGRect(x: navBarFrame.minX, y: navBarFrame.minY, width: navBarFrame.width, height: navBarFrame.height + 44)
         let keyboardFrame = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame : .zero
         let window = app.windows.firstMatch.frame
+        // The entry flow's step bar ("3 of 3 · Done") rides on top of the keyboard, and the step scrolls under it like
+        // under the keyboard. How high it sits depends on the keyboard: a fresh simulator shows the prediction row,
+        // which lifts the bar over the step's heading and timer.
+        var coveredByKeyboard = keyboardFrame
+        let stepBarButton = app.buttons["flow.next"]
+        if keyboardFrame != .zero, stepBarButton.exists {
+            let top = min(stepBarButton.frame.minY, app.staticTexts["flow.step"].frame.minY) - 8
+            coveredByKeyboard = CGRect(x: window.minX, y: top, width: window.width, height: window.maxY - top)
+        }
         try app.performAccessibilityAudit { issue in
             let frame = issue.element?.frame ?? .zero
             // 0. Contrast is read from screen pixels, so it can't be measured for text that is partly hidden: scrolled out
@@ -150,7 +161,7 @@ class TILUITestCase: XCTestCase {
             if issue.auditType == .contrast, frame != .zero {
                 let statusStrip = CGRect(x: window.minX, y: window.minY, width: window.width, height: 64)
                 if !window.contains(frame) || frame.intersects(statusStrip) { return true }
-                if keyboardFrame != .zero, frame.intersects(keyboardFrame) { return true }
+                if coveredByKeyboard != .zero, frame.intersects(coveredByKeyboard) { return true }
             }
             // System-owned findings, set aside on purpose:
             // 1. iOS 26 scrolls content under the translucent tab and navigation bars; text there can always be

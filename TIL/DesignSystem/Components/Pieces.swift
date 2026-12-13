@@ -216,22 +216,31 @@ struct StepBar: View {
 /// Short-lived confirmation with an action, above the tab bar.
 struct ToastView: View {
     let message: String
-    let actionTitle: String
-    let action: () -> Void
+    /// A leading symbol, for confirmations such as a restore from iCloud.
+    var systemImage: String?
+    /// nil for a plain confirmation with nothing to undo.
+    var actionTitle: String?
+    var action: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: TILSpace.s16) {
+        HStack(spacing: TILSpace.s10) {
+            if let systemImage {
+                Image(systemName: systemImage).foregroundStyle(TILColor.bgCanvas).accessibilityHidden(true)
+            }
             Text(message).font(TILFont.subhead).foregroundStyle(TILColor.bgCanvas).lineLimit(2)
                 .accessibilityIdentifier("toast.message")
             Spacer(minLength: 0)
-            Button(actionTitle, action: action)
-                .font(TILFont.subheadEmphasized)
-                .foregroundStyle(TILColor.bgCanvas)
-                .frame(minWidth: 44, minHeight: 44)
-                .accessibilityIdentifier("toast.action")
+            if let actionTitle {
+                Button(actionTitle, action: action)
+                    .font(TILFont.subheadEmphasized)
+                    .foregroundStyle(TILColor.bgCanvas)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .accessibilityIdentifier("toast.action")
+            }
         }
         .padding(.leading, TILSpace.s16)
-        .padding(.trailing, TILSpace.s8)
+        .padding(.trailing, actionTitle == nil ? TILSpace.s16 : TILSpace.s8)
+        .frame(minHeight: 44)
         .background(TILColor.textPrimary, in: RoundedRectangle(cornerRadius: TILRadius.lg, style: .continuous))
         .accessibilityElement(children: .contain)
     }

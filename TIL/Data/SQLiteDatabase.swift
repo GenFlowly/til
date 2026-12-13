@@ -5,6 +5,7 @@ enum SQLiteValue: Sendable {
     case text(String)
     case integer(Int64)
     case real(Double)
+    case blob(Data)
     case null
 }
 
@@ -70,6 +71,10 @@ final class SQLiteDatabase {
             case .text(let text): bound = sqlite3_bind_text(statement, index, text, -1, SQLiteDatabase.transient)
             case .integer(let int): bound = sqlite3_bind_int64(statement, index, int)
             case .real(let double): bound = sqlite3_bind_double(statement, index, double)
+            case .blob(let data):
+                bound = data.withUnsafeBytes { bytes in
+                    sqlite3_bind_blob(statement, index, bytes.baseAddress, Int32(bytes.count), SQLiteDatabase.transient)
+                }
             case .null: bound = sqlite3_bind_null(statement, index)
             }
             guard bound == SQLITE_OK else { throw error(bound) }
@@ -116,6 +121,15 @@ struct SQLiteRow {
     func text(_ column: Int32) -> String {
         guard let pointer = sqlite3_column_text(statement, column) else { return "" }
         return String(cString: pointer)
+    }
+
+    func optionalText(_ column: Int32) -> String? {
+        sqlite3_column_type(statement, column) == SQLITE_NULL ? nil : text(column)
+    }
+
+    func blob(_ column: Int32) -> Data {
+        guard let bytes = sqlite3_column_blob(statement, column) else { return Data() }
+        return Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, column)))
     }
 
     func optionalReal(_ column: Int32) -> Double? {

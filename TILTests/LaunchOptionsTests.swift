@@ -5,8 +5,9 @@ import Testing
 @Suite("Launch options")
 struct LaunchOptionsTests {
     @Test func defaultsWhenNothingIsPassed() {
-        let options = LaunchOptions(arguments: ["TIL"])
+        let options = LaunchOptions(arguments: ["TIL"], environment: [:])
         #expect(options == LaunchOptions())
+        #expect(options.cloud == .live)
         #expect(options.databaseName == "til.sqlite")
         #expect(!options.resetDatabase)
         #expect(options.now == nil && options.seed == nil && options.colorScheme == nil && options.timeZone == nil)
@@ -46,5 +47,12 @@ struct LaunchOptionsTests {
         #expect(options.seed == nil)
         #expect(options.colorScheme == nil)
         #expect(options.databaseName == "til.sqlite")
+    }
+
+    @Test func iCloudCanBeFixedAndStaysOffUnderUnitTests() {
+        #expect(LaunchOptions(arguments: ["TIL", "-til-cloud", "offline"], environment: [:]).cloud == .offline)
+        #expect(LaunchOptions(arguments: ["TIL", "-til-cloud", "sideways"], environment: [:]).cloud == .live)
+        #expect(LaunchOptions(arguments: ["TIL"], environment: ["XCTestConfigurationFilePath": "/x"]).cloud == .off)
+        #expect(LaunchOptions(arguments: ["TIL", "-til-cloud", "saved"], environment: ["XCTestConfigurationFilePath": "/x"]).cloud == .saved)
     }
 }

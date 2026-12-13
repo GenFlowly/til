@@ -14,6 +14,8 @@ enum TILColor {
     static let accentDone = Color(.accentDone)
     static let accentNext = Color(.accentNext)
     static let accentDestructive = Color(.accentDestructive)
+    /// Red for words (Delete all entries). The accent is too dark to read on a dark card.
+    static let textDestructive = Color(.textDestructive)
     static let tintLearnt = Color(.tintLearnt)
     static let tintDone = Color(.tintDone)
     static let tintNext = Color(.tintNext)

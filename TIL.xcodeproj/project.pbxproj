@@ -340,6 +340,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/TIL-Info.plist";
+				CODE_SIGN_ENTITLEMENTS = Config/TIL.entitlements;
 				INFOPLIST_KEY_CFBundleDisplayName = TIL;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -364,6 +365,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/TIL-Info.plist";
+				CODE_SIGN_ENTITLEMENTS = Config/TIL.entitlements;
 				INFOPLIST_KEY_CFBundleDisplayName = TIL;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

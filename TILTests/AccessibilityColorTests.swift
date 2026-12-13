@@ -21,6 +21,8 @@ struct AccessibilityColorTests {
         ("accentDestructive", "bgSurface", .graphic), ("accentDestructive", "bgCanvas", .graphic),
         ("bgCanvas", "textPrimary", .text),
         ("bgCanvas", "accentDone", .graphic), ("bgCanvas", "accentLearnt", .graphic), ("bgCanvas", "accentNext", .graphic),
+        // v0.3: Delete all entries in Settings.
+        ("textDestructive", "bgSurface", .text), ("textDestructive", "bgCanvas", .text),
     ]
 
     /// iOS draws the swipe action's glyph and label in white on the tint.

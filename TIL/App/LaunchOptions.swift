@@ -9,7 +9,14 @@ import SwiftUI
 ///   -til-appearance <mode>  light | dark, overriding the Settings choice
 ///   -til-defaults <suite>   keep settings in this UserDefaults suite instead of the standard one
 ///   -til-no-autostart       don't open the entry flow on launch
+///   -til-cloud <state>      pretend iCloud is: off | saved | saving | full | downloading | offline | restore
+///                           (restore: downloading, then the seeded days arrive). Without it the app uses real iCloud,
+///                           except when hosting unit tests, where sync stays off.
 struct LaunchOptions: Equatable {
+    enum Cloud: String, Equatable {
+        case live, off, saved, saving, full, downloading, offline, restore
+    }
+
     var databaseName = "til.sqlite"
     var resetDatabase = false
     var now: Date?
@@ -18,10 +25,11 @@ struct LaunchOptions: Equatable {
     var colorScheme: ColorScheme?
     var defaultsSuite: String?
     var autostart = true
+    var cloud = Cloud.live
 
     init() {}
 
-    init(arguments: [String]) {
+    init(arguments: [String], environment: [String: String] = ProcessInfo.processInfo.environment) {
         func value(_ flag: String) -> String? {
             guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return nil }
             return arguments[index + 1]
@@ -38,6 +46,11 @@ struct LaunchOptions: Equatable {
         }
         if let suite = value("-til-defaults"), !suite.isEmpty { defaultsSuite = suite }
         autostart = !arguments.contains("-til-no-autostart")
+        if let raw = value("-til-cloud"), let mode = Cloud(rawValue: raw) {
+            cloud = mode
+        } else if environment["XCTestConfigurationFilePath"] != nil {
+            cloud = .off
+        }
     }
 
     var clock: AppClock { now.map(AppClock.fixed) ?? .system }
@@ -47,6 +60,21 @@ struct LaunchOptions: Equatable {
         var calendar = Calendar.current
         calendar.timeZone = timeZone
         return calendar
+    }
+
+    /// Real iCloud sync, or a fixed state for tests and demos.
+    @MainActor
+    func makeCloud(store: any SyncStore) -> CloudSync {
+        switch cloud {
+        case .live: CloudSync(store: store, clock: clock)
+        case .off: CloudSync(fixed: .off, clock: clock)
+        case .saved: CloudSync(fixed: .saved(clock.now()), clock: clock)
+        case .saving: CloudSync(fixed: .saving, clock: clock)
+        case .full: CloudSync(fixed: .full, clock: clock)
+        case .downloading: CloudSync(fixed: .saved(nil), restore: .downloading(days: 41), clock: clock)
+        case .offline: CloudSync(fixed: .saved(nil), restore: .offline, clock: clock)
+        case .restore: CloudSync(fixed: .saved(nil), restore: .downloading(days: 0), clock: clock, finishesRestoreAfter: .seconds(5))
+        }
     }
 
     /// The settings store, emptied first when the database is being reset.
