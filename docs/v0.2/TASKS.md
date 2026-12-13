@@ -90,8 +90,9 @@ swipe-to-delete with undo, a calendar with a pinned month-patterns strip, and a 
 ### T12 Docs and version `[x]`
 - README for the new template and architecture; `MARKETING_VERSION` 0.2.
 
-### T13 Release `[ ]`
+### T13 Release `[x]`
 - Commit, push to `development`, follow the iOS TestFlight workflow to a successful upload.
+- Done: commit 8f3c8e6, workflow run 49064589676, version 0.2 build 2 uploaded to App Store Connect.
 
 ## Deferred
 
