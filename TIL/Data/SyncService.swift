@@ -11,7 +11,7 @@ struct LocalOnlySync: SyncService {
     func push(_ changes: [PendingChange]) async throws { throw Disabled() }
 }
 
-/// Drains the store's outbox through a `SyncService`, oldest first, in batches.
+/// Pushes the store's changed days through a `SyncService`, longest-waiting first, in batches.
 struct OutboxSyncer: Sendable {
     let store: any EntryStore
     let service: any SyncService
@@ -23,9 +23,9 @@ struct OutboxSyncer: Sendable {
         var pushed = 0
         while true {
             let batch = try await store.pendingChanges(limit: batchSize)
-            guard let last = batch.last else { return pushed }
+            guard !batch.isEmpty else { return pushed }
             try await service.push(batch)
-            try await store.markSynced(through: last.sequence)
+            try await store.markSynced(batch)
             pushed += batch.count
         }
     }

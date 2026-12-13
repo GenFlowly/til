@@ -31,7 +31,16 @@ final class SQLiteDatabase {
         }
         sqlite3_busy_timeout(handle, 2_000)
         try execute("PRAGMA foreign_keys = ON")
+        // Deleted rows are overwritten with zeros rather than left in free space, so text a person deletes is gone
+        // from the file, not just from the screen.
+        try execute("PRAGMA secure_delete = ON")
         if path != ":memory:" { try execute("PRAGMA journal_mode = WAL") }
+    }
+
+    /// Copies the write-ahead log into the database and empties it. The log keeps earlier versions of changed pages
+    /// until then, including text that has since been edited or deleted.
+    func checkpoint() throws {
+        try query("PRAGMA wal_checkpoint(TRUNCATE)") { _ in }
     }
 
     deinit { sqlite3_close_v2(handle) }

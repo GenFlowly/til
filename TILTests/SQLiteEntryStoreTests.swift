@@ -88,24 +88,69 @@ struct SQLiteEntryStoreTests {
         for (field, text) in texts { #expect(read.value(field) == text) }
     }
 
-    @Test func everySaveQueuesAVersion2OutboxSnapshot() async throws {
-        let store = try SQLiteEntryStore(path: ":memory:")
-        _ = try await store.save(Fixtures.entry(Fixtures.today, [.outcome: "a"]), at: now)
-        _ = try await store.save(Fixtures.complete(Fixtures.today, check: .yes), at: now)
-        let pending = try await store.pendingChanges(limit: 10)
-        #expect(pending.map(\.day) == [Fixtures.today, Fixtures.today])
-        #expect(pending[0].sequence < pending[1].sequence)
+    private func decode(_ change: PendingChange) throws -> DaySnapshot {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let snapshot = try decoder.decode(DaySnapshot.self, from: pending[1].payload)
+        return try decoder.decode(DaySnapshot.self, from: change.payload)
+    }
+
+    /// A changed day is queued once, as it is now: no earlier version of its text is kept for sync.
+    @Test func pendingChangesCarryOnlyTheCurrentDay() async throws {
+        let store = try SQLiteEntryStore(path: ":memory:")
+        _ = try await store.save(Fixtures.entry(Fixtures.today, [.outcome: "first draft", .intended: "deleted later"]), at: now)
+        _ = try await store.save(Fixtures.complete(Fixtures.today, check: .yes), at: now)
+        let pending = try await store.pendingChanges(limit: 10)
+        #expect(pending.map(\.day) == [Fixtures.today])
+        #expect(pending[0].revision == 2)
+        let snapshot = try decode(pending[0])
         #expect(snapshot.schema == 2)
         #expect(snapshot.day == "2026-12-11")
         #expect(snapshot.fields == ["outcome": "o", "cause": "planning", "action": "a"])
         #expect(snapshot.promiseCheck == "yes")
         #expect(snapshot.completedAt != nil)
-        #expect(try decoder.decode(DaySnapshot.self, from: pending[0].payload).completedAt == nil)
-        try await store.markSynced(through: pending[0].sequence)
-        #expect(try await store.pendingChanges(limit: 10).map(\.sequence) == [pending[1].sequence])
+        #expect(!String(decoding: pending[0].payload, as: UTF8.self).contains("first draft"))
+        try await store.markSynced(pending)
+        #expect(try await store.pendingChanges(limit: 10).isEmpty)
+    }
+
+    /// A day saved again while its sync was in flight stays pending, with the newer version.
+    @Test func aSaveDuringSyncKeepsTheDayPending() async throws {
+        let store = try SQLiteEntryStore(path: ":memory:")
+        _ = try await store.save(Fixtures.entry(Fixtures.today, [.outcome: "a"]), at: now)
+        let inFlight = try await store.pendingChanges(limit: 10)
+        _ = try await store.save(Fixtures.entry(Fixtures.today, [.outcome: "b"]), at: now)
+        try await store.markSynced(inFlight)
+        let left = try await store.pendingChanges(limit: 10)
+        #expect(left.map(\.revision) == [2])
+        #expect(try decode(left[0]).fields == ["outcome": "b"])
+    }
+
+    /// Deleting a whole day's answers still syncs: the day goes out empty.
+    @Test func anEmptiedDayIsQueuedWithNoFields() async throws {
+        let store = try SQLiteEntryStore(path: ":memory:")
+        _ = try await store.save(Fixtures.entry(Fixtures.today, [.outcome: "a"]), at: now)
+        _ = try await store.save(Fixtures.entry(Fixtures.today, [:]), at: now)
+        #expect(try decode(try await store.pendingChanges(limit: 10)[0]).fields.isEmpty)
+    }
+
+    /// Edited and deleted text is gone from the database file and its log, not only from the screen.
+    @Test func replacedAndDeletedTextLeavesNoTraceOnDisk() async throws {
+        let path = Fixtures.temporaryDatabasePath()
+        defer { for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + suffix) } }
+        let store = try SQLiteEntryStore(path: path)
+        _ = try await store.save(Fixtures.entry(Fixtures.today, [.outcome: "ZEBRA-OLD-WORDING", .intended: "ZEBRA-DELETED"]), at: now)
+        _ = try await store.save(Fixtures.entry(Fixtures.today, [.outcome: "kept wording"]), at: now)
+        let bytes = try Self.fileBytes(path)
+        #expect(bytes.contains("kept wording"))
+        #expect(!bytes.contains("ZEBRA"), "earlier wording survives somewhere in the files")
+    }
+
+    static func fileBytes(_ path: String) throws -> String {
+        var data = Data()
+        for suffix in ["", "-wal"] {
+            if let part = FileManager.default.contents(atPath: path + suffix) { data.append(part) }
+        }
+        return String(decoding: data, as: UTF8.self)
     }
 
     @Test func persistsAcrossReopenAndMigratesOnce() async throws {
@@ -159,10 +204,42 @@ struct SQLiteEntryStoreTests {
         let resave = try await store.save(tenth, at: now)
         #expect(!resave.firstCompletion)
         let db = try SQLiteDatabase(path: path)
-        #expect(try db.userVersion == 2)
-        var legacyRows = 0
-        try db.query("SELECT COUNT(*) FROM bullets") { legacyRows = Int($0.integer(0)) }
-        #expect(legacyRows == 6, "the v0 table is kept untouched")
+        #expect(try db.userVersion == 3)
+        #expect(try Self.tables(db) == ["days", "fields", "pending_days"], "the v0 bullets were copied, then removed")
+    }
+
+    static func tables(_ db: SQLiteDatabase) throws -> [String] {
+        var names: [String] = []
+        try db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name") { names.append($0.text(0)) }
+        return names
+    }
+
+    /// A v0.2 database kept a copy of the day on every save. Upgrading keeps every day that still needs syncing,
+    /// and erases the copies, including text that had been edited or deleted since.
+    @Test func migratingAVersion2DatabaseErasesOutboxCopies() async throws {
+        let path = Fixtures.temporaryDatabasePath()
+        defer { for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + suffix) } }
+        do {
+            let db = try SQLiteDatabase(path: path)
+            try SQLiteEntryStore.createVersion1(db)
+            try SQLiteEntryStore.migrateToVersion2(db)
+            try db.setUserVersion(2)
+            try db.run("INSERT INTO fields (day_key, field, value, created_at, updated_at) VALUES ('2026-12-11', 'outcome', 'Shipped it', 100, 300)")
+            try db.run("INSERT INTO days (day_key, completed_at, updated_at) VALUES ('2026-12-11', NULL, 300)")
+            for (seq, value) in [(1, "ZEBRA-SWIPED-AWAY"), (2, "Shipped it")] {
+                try db.run("INSERT INTO outbox (seq, day_key, payload, created_at) VALUES (?, '2026-12-11', ?, ?)",
+                           [.integer(Int64(seq)), .text("{\"fields\":{\"outcome\":\"\(value)\"}}"), .real(Double(100 * seq))])
+            }
+            try db.run("INSERT INTO bullets (id, day_key, prompt, position, text, created_at, updated_at) VALUES ('b', '2026-12-01', 'learnt', 0, 'ZEBRA-V0-NOTE', 1, 1)")
+            try db.checkpoint()
+        }
+        #expect(try Self.fileBytes(path).contains("ZEBRA"), "the old copies are on disk before upgrading")
+        let store = try SQLiteEntryStore(path: path)
+        #expect(try await store.entry(for: Fixtures.today).value(.outcome) == "Shipped it")
+        let pending = try await store.pendingChanges(limit: 10)
+        #expect(pending.map(\.day) == [Fixtures.today])
+        #expect(try decode(pending[0]).fields == ["outcome": "Shipped it"])
+        #expect(!(try Self.fileBytes(path).contains("ZEBRA")), "a copy survived the upgrade")
     }
 
     @Test func concurrentSavesAllLand() async throws {

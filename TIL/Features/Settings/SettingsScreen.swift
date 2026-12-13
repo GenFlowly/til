@@ -5,8 +5,9 @@ struct SettingsScreen: View {
     @Environment(AppSettings.self) private var settings
     @Environment(Journal.self) private var journal
     @Environment(\.dismiss) private var dismiss
-    @State private var exportURL: URL?
-    @State private var exportReady = false
+    /// nil until checked; Export only shows once there is something to export.
+    @State private var hasEntries: Bool?
+    @State private var exporting = false
 
     var body: some View {
         @Bindable var settings = settings
@@ -71,8 +72,8 @@ struct SettingsScreen: View {
 
                     group("Data", note: "A Markdown file of every day, to keep or share.") {
                         card {
-                            if let exportURL {
-                                ShareLink(item: exportURL) {
+                            if hasEntries != false {
+                                Button { Task { await export() } } label: {
                                     HStack {
                                         Text("Export entries").foregroundStyle(TILColor.textPrimary)
                                         Spacer(minLength: TILSpace.s8)
@@ -82,9 +83,11 @@ struct SettingsScreen: View {
                                     .frame(minHeight: 48)
                                     .contentShape(Rectangle())
                                 }
+                                .buttonStyle(.plain)
+                                .disabled(hasEntries == nil || exporting)
                                 .accessibilityIdentifier("settings.export")
                             } else {
-                                Text(exportReady ? "Nothing to export yet" : "Preparing export\u{2026}")
+                                Text("Nothing to export yet")
                                     .foregroundStyle(TILColor.textSecondary)
                                     .padding(.horizontal, TILSpace.s16)
                                     .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
@@ -106,7 +109,7 @@ struct SettingsScreen: View {
             }
         }
         .tint(TILColor.textPrimary)
-        .task { await prepareExport() }
+        .task { hasEntries = (try? await journal.earliestDay()) != nil }
     }
 
     /// Small caps caption, the controls, and a footnote, as in the Figma Settings sheet.
@@ -129,9 +132,32 @@ struct SettingsScreen: View {
             .background(TILColor.bgSurface, in: RoundedRectangle(cornerRadius: TILRadius.lg, style: .continuous))
     }
 
-    private func prepareExport() async {
-        defer { exportReady = true }
-        guard let entries = try? await journal.allEntries(), !entries.isEmpty else { return }
-        exportURL = try? JournalExport.writeFile(JournalExport.markdown(entries, calendar: journal.calendar))
+    /// The file is written on tap and removed as soon as the share sheet closes, so no copy of the journal is left
+    /// in the app's temporary folder.
+    private func export() async {
+        exporting = true
+        defer { exporting = false }
+        guard let entries = try? await journal.allEntries(), !entries.isEmpty,
+              let url = try? JournalExport.writeFile(JournalExport.markdown(entries, calendar: journal.calendar)) else { return }
+        ShareSheet.present(url) { JournalExport.removeFiles() }
+    }
+}
+
+/// UIKit's share sheet, for its completion callback: SwiftUI's ShareLink never says when the sheet has closed.
+@MainActor
+enum ShareSheet {
+    static func present(_ url: URL, onClose: @escaping @MainActor () -> Void) {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+        guard var top = scene?.keyWindow?.rootViewController else { return onClose() }
+        while let presented = top.presentedViewController { top = presented }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        sheet.completionWithItemsHandler = { activity, completed, _, _ in
+            // Cancelling a destination (a half-written Mail, say) returns to the sheet with completed == false;
+            // the file is still needed then. Done, or the whole sheet dismissed, means it isn't.
+            guard completed || activity == nil else { return }
+            MainActor.assumeIsolated { onClose() }
+        }
+        top.present(sheet, animated: true)
     }
 }

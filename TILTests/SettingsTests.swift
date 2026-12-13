@@ -84,11 +84,22 @@ struct ExportTests {
         #expect(text.contains("- Learnt: A v0 note"))
     }
 
-    @Test func emptyJournal() throws {
-        let text = JournalExport.markdown([], calendar: Fixtures.calendar)
-        #expect(text.contains("Nothing written yet."))
-        let url = try JournalExport.writeFile(text)
+    @Test func emptyJournal() {
+        #expect(JournalExport.markdown([], calendar: Fixtures.calendar).contains("Nothing written yet."))
+    }
+
+    /// The export is a plain copy of the journal, so it is removable in one go, along with the file v0.2 left behind.
+    @Test func exportFilesAreWrittenForTheShareSheetAndRemovedAfter() throws {
+        let manager = FileManager.default
+        let legacy = manager.temporaryDirectory.appendingPathComponent("TIL entries.md")
+        try Data("old".utf8).write(to: legacy)
+        let url = try JournalExport.writeFile("# TIL entries")
         #expect(url.lastPathComponent == "TIL entries.md")
-        #expect(try String(contentsOf: url, encoding: .utf8) == text)
+        #expect(url.path.hasPrefix(JournalExport.folder.path))
+        #expect(try String(contentsOf: url, encoding: .utf8) == "# TIL entries")
+        JournalExport.removeFiles()
+        #expect(!manager.fileExists(atPath: url.path))
+        #expect(!manager.fileExists(atPath: JournalExport.folder.path))
+        #expect(!manager.fileExists(atPath: legacy.path))
     }
 }

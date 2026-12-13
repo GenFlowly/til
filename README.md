@@ -20,7 +20,7 @@ Requires Xcode 27 and an iOS 17+ simulator. No third-party dependencies.
 xcodebuild -project TIL.xcodeproj -scheme TIL -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test
 ```
 
-- `TILTests` (Swift Testing): models, date maths, streaks, SQLite store and the v1 → v2 migration on real database files, outbox sync, Journal rules, view models, settings, export, launch options, and WCAG AA contrast of every shipped colour in light and dark.
+- `TILTests` (Swift Testing): models, date maths, streaks, SQLite store and the v1 → v2 → v3 migrations on real database files, no trace of deleted text on disk, pending-day sync, Journal rules, view models, settings, export, launch options, and WCAG AA contrast of every shipped colour in light and dark.
 - `TILUITests` (XCTest): end-to-end flows on a fresh database and settings suite with a frozen clock (entry flow, promise check, swipe to delete with undo, calendar, settings), plus Apple's accessibility audit on every screen in light, dark and the largest accessibility text size.
 
 ## Architecture
@@ -29,13 +29,14 @@ xcodebuild -project TIL.xcodeproj -scheme TIL -destination 'platform=iOS Simulat
 SwiftUI screens ─► view models (@Observable, @MainActor) ─► Journal ─► EntryStore (protocol)
                                                               │          └─ SQLiteEntryStore (actor, v0)
                                                               └─► MemoryService (protocol; NoMemory in v0)
-EntryStore outbox ─► OutboxSyncer ─► SyncService (protocol; LocalOnlySync in v0)
+EntryStore pending days ─► OutboxSyncer ─► SyncService (protocol; LocalOnlySync in v0)
 ```
 
 - **Days** are `DayKey` values: the local calendar date when the note was written. Date arithmetic runs on a fixed UTC calendar, so daylight-saving changes never skip or repeat a day.
-- **Storage**: SQLite (`fields`, `days`, `outbox`), migrated with `PRAGMA user_version`. Every save writes a JSON day snapshot (schema 2) to the outbox in the same transaction. Schema 2 replaced v0's per-prompt bullets: accomplished became the outcome, the improvement became "I will", and "Today I learnt" notes became a read-only Learnt answer under Fell short, so v0 days and streaks carry over. The v0 `bullets` table is kept.
+- **Storage**: SQLite (`fields`, `days`, `pending_days`) in Application Support, migrated with `PRAGMA user_version`. Every save marks its day pending in the same transaction; sync reads each pending day as it is now (JSON snapshot, schema 2), so no earlier version of anyone's text is kept. Schema 2 replaced v0's per-prompt bullets: accomplished became the outcome, the improvement became "I will", and "Today I learnt" notes became a read-only Learnt answer under Fell short, so v0 days and streaks carry over. Schema 3 replaced the outbox of per-save copies with `pending_days` and removed the v0 `bullets` table.
+- **Deleting means deleted**: `secure_delete` zeroes removed rows, and each save empties the write-ahead log, so edited or deleted text leaves no copy in the database files. The upgrade to schema 3 vacuums the file for the same reason. Export writes "TIL entries.md" only when Export is tapped and removes it when the share sheet closes; launch sweeps up any leftover.
 - **Editing rules**: today is fully writable. A past day with an entry can be corrected (edit or delete answers) but never gains new ones, and an empty past day can't be filled in, so a missed day stays missed. Undo may restore what was just deleted.
-- **Later**: a DynamoDB-backed `SyncService` drains the outbox through `OutboxSyncer`; the genflowly memory API implements `MemoryService`. Neither change touches the UI.
+- **Later**: an iCloud (CloudKit) `SyncService` drains the pending days through `OutboxSyncer`; the genflowly memory API implements `MemoryService`. Neither change touches the UI.
 
 ## Launch arguments (tests and demos)
 

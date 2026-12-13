@@ -75,7 +75,7 @@ struct BrokenStore: EntryStore {
     func earliestDay() async throws -> DayKey? { throw Failure() }
     func save(_ entry: DayEntry, at date: Date) async throws -> SaveReceipt { throw Failure() }
     func pendingChanges(limit: Int) async throws -> [PendingChange] { throw Failure() }
-    func markSynced(through sequence: Int64) async throws { throw Failure() }
+    func markSynced(_ changes: [PendingChange]) async throws { throw Failure() }
 }
 
 /// Records what Settings asked of the notification centre.

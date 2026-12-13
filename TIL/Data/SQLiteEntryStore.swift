@@ -2,7 +2,8 @@ import Foundation
 
 actor SQLiteEntryStore: EntryStore {
     /// 1: v0 bullets. 2: v0.2 fields and promise checks (v1 bullets migrated, table kept).
-    static let schemaVersion = 2
+    /// 3: changed days instead of an outbox of copies; the copies and the v0 table are erased.
+    static let schemaVersion = 3
     private let db: SQLiteDatabase
     private let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -32,7 +33,13 @@ actor SQLiteEntryStore: EntryStore {
         try db.transaction {
             if version < 1 { try createVersion1(db) }
             if version < 2 { try migrateToVersion2(db) }
+            if version < 3 { try migrateToVersion3(db) }
             try db.setUserVersion(schemaVersion)
+        }
+        // Rebuilding the file drops the pages the erased tables used, so none of their text survives in free space.
+        if version >= 1 && version < 3 {
+            try db.execute("VACUUM")
+            try db.checkpoint()
         }
     }
 
@@ -100,6 +107,23 @@ actor SQLiteEntryStore: EntryStore {
         }
     }
 
+    /// The outbox kept a full copy of a day on every save, so text edited or deleted on screen lived on in it.
+    /// v3 remembers only which days changed and builds each day from its current state when sync asks. The v0
+    /// bullets were copied into fields by v2 and have been read from there since, so that copy goes too.
+    static func migrateToVersion3(_ db: SQLiteDatabase) throws {
+        try db.execute("""
+        CREATE TABLE IF NOT EXISTS pending_days (
+            day_key TEXT PRIMARY KEY NOT NULL,
+            revision INTEGER NOT NULL,
+            changed_at REAL NOT NULL
+        );
+        INSERT OR IGNORE INTO pending_days (day_key, revision, changed_at)
+            SELECT day_key, 1, MAX(created_at) FROM outbox GROUP BY day_key;
+        DROP TABLE outbox;
+        DROP TABLE bullets;
+        """)
+    }
+
     // MARK: Reading
 
     func entry(for day: DayKey) throws -> DayEntry {
@@ -146,7 +170,7 @@ actor SQLiteEntryStore: EntryStore {
         let normalized = entry.normalized
         let key = normalized.day.description
         let now = date.timeIntervalSince1970
-        return try db.transaction {
+        let receipt = try db.transaction {
             var createdAt: [String: Double] = [:]
             try db.query("SELECT field, created_at FROM fields WHERE day_key = ?", [.text(key)]) { row in
                 createdAt[row.text(0)] = row.real(1)
@@ -169,31 +193,57 @@ actor SQLiteEntryStore: EntryStore {
                     promise_check = excluded.promise_check
                 """, [.text(key), completedAt.map(SQLiteValue.real) ?? .null, .real(now),
                       normalized.promiseCheck.map { .text($0.rawValue) } ?? .null])
-            let snapshot = DaySnapshot(
-                schema: SQLiteEntryStore.schemaVersion,
-                day: key,
-                fields: Dictionary(uniqueKeysWithValues: normalized.filledFields.map { ($0.rawValue, normalized.value($0)) }),
-                promiseCheck: normalized.promiseCheck?.rawValue,
-                updatedAt: date,
-                completedAt: completedAt.map { Date(timeIntervalSince1970: $0) })
-            let payload = String(decoding: try encoder.encode(snapshot), as: UTF8.self)
-            try db.run("INSERT INTO outbox (day_key, payload, created_at) VALUES (?, ?, ?)",
-                       [.text(key), .text(payload), .real(now)])
+            try db.run("""
+                INSERT INTO pending_days (day_key, revision, changed_at) VALUES (?, 1, ?)
+                ON CONFLICT(day_key) DO UPDATE SET revision = revision + 1, changed_at = excluded.changed_at
+                """, [.text(key), .real(now)])
             return SaveReceipt(entry: normalized, firstCompletion: firstCompletion)
         }
+        // Every save rewrites the day, so the log now holds its previous version. Emptying it straight away means
+        // an edit or a delete leaves no older copy behind. It is a few pages, at the pace someone types.
+        try? db.checkpoint()
+        return receipt
     }
 
     func pendingChanges(limit: Int) throws -> [PendingChange] {
-        var changes: [PendingChange] = []
-        try db.query("SELECT seq, day_key, payload, created_at FROM outbox ORDER BY seq LIMIT ?", [.integer(Int64(limit))]) { row in
-            guard let day = DayKey(string: row.text(1)) else { return }
-            changes.append(PendingChange(sequence: row.integer(0), day: day, payload: Data(row.text(2).utf8),
-                                         createdAt: Date(timeIntervalSince1970: row.real(3))))
+        var waiting: [(day: DayKey, revision: Int64, changedAt: Double)] = []
+        try db.query("SELECT day_key, revision, changed_at FROM pending_days ORDER BY changed_at, day_key LIMIT ?",
+                     [.integer(Int64(limit))]) { row in
+            guard let day = DayKey(string: row.text(0)) else { return }
+            waiting.append((day, row.integer(1), row.real(2)))
         }
-        return changes
+        return try waiting.map { change in
+            PendingChange(day: change.day, revision: change.revision, payload: try snapshot(of: change.day),
+                          changedAt: Date(timeIntervalSince1970: change.changedAt))
+        }
     }
 
-    func markSynced(through sequence: Int64) throws {
-        try db.run("DELETE FROM outbox WHERE seq <= ?", [.integer(sequence)])
+    /// Clears each change unless its day was saved again after it was read; that newer version stays pending.
+    func markSynced(_ changes: [PendingChange]) throws {
+        try db.transaction {
+            for change in changes {
+                try db.run("DELETE FROM pending_days WHERE day_key = ? AND revision = ?",
+                           [.text(change.day.description), .integer(change.revision)])
+            }
+        }
+    }
+
+    /// The day as it is now, in the wire format. A day emptied by deletes comes out with no fields.
+    private func snapshot(of day: DayKey) throws -> Data {
+        let entry = try entry(for: day)
+        var updatedAt = 0.0
+        var completedAt: Double?
+        try db.query("SELECT updated_at, completed_at FROM days WHERE day_key = ?", [.text(day.description)]) { row in
+            updatedAt = row.real(0)
+            completedAt = row.optionalReal(1)
+        }
+        let snapshot = DaySnapshot(
+            schema: DaySnapshot.currentSchema,
+            day: day.description,
+            fields: Dictionary(uniqueKeysWithValues: entry.filledFields.map { ($0.rawValue, entry.value($0)) }),
+            promiseCheck: entry.promiseCheck?.rawValue,
+            updatedAt: Date(timeIntervalSince1970: updatedAt),
+            completedAt: completedAt.map { Date(timeIntervalSince1970: $0) })
+        return try encoder.encode(snapshot)
     }
 }

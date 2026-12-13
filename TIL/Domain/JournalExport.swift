@@ -31,10 +31,23 @@ enum JournalExport {
         return lines.joined(separator: "\n")
     }
 
-    /// Writes the export to a temporary "TIL entries.md" for the share sheet.
+    /// Exports live in their own folder so they can all be found and removed.
+    static var folder: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Export", isDirectory: true) }
+
+    /// Writes "TIL entries.md" for the share sheet. The file is a plain copy of every entry, so it exists only while
+    /// the sheet is open: the caller removes it when the sheet closes, and launch sweeps up anything left behind.
     static func writeFile(_ markdown: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("TIL entries.md")
-        try Data(markdown.utf8).write(to: url, options: .atomic)
+        let directory = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent("TIL entries.md")
+        try Data(markdown.utf8).write(to: url, options: [.atomic, .completeFileProtection])
         return url
+    }
+
+    /// Removes every export, including the one v0.2 left directly in the temporary folder.
+    static func removeFiles() {
+        let manager = FileManager.default
+        try? manager.removeItem(at: folder)
+        try? manager.removeItem(at: manager.temporaryDirectory.appendingPathComponent("TIL entries.md"))
     }
 }

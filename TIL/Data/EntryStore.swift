@@ -7,17 +7,20 @@ struct SaveReceipt: Sendable, Equatable {
     let firstCompletion: Bool
 }
 
-/// A change waiting to be pushed to the server (DynamoDB in a later version).
+/// A day that changed since it was last synced. The payload is the day as it is now, built when the change is read,
+/// so earlier versions of the text are never kept around waiting for a sync.
 struct PendingChange: Sendable, Equatable {
-    let sequence: Int64
     let day: DayKey
+    /// Goes up with every save of the day; marking a change synced only clears it if nothing was saved since.
+    let revision: Int64
     let payload: Data
-    let createdAt: Date
+    let changedAt: Date
 }
 
-/// Wire format for one day, used by the outbox today and the server later.
+/// Wire format for one day, built for sync from the day's current state.
 struct DaySnapshot: Codable, Equatable, Sendable {
     /// 2 since v0.2 (fields); v0 snapshots carried bullets and no schema number.
+    static let currentSchema = 2
     let schema: Int
     let day: String
     let fields: [String: String]
@@ -35,6 +38,7 @@ protocol EntryStore: Sendable {
     /// The first day with anything written, or nil for an empty journal.
     func earliestDay() async throws -> DayKey?
     func save(_ entry: DayEntry, at date: Date) async throws -> SaveReceipt
+    /// Changed days, longest-waiting first.
     func pendingChanges(limit: Int) async throws -> [PendingChange]
-    func markSynced(through sequence: Int64) async throws
+    func markSynced(_ changes: [PendingChange]) async throws
 }

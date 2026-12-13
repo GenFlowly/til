@@ -33,6 +33,8 @@ final class AppBootstrap {
 
     func start() async {
         guard case .loading = phase else { return }
+        // An export can outlive its share sheet if the app was closed mid-share.
+        JournalExport.removeFiles()
         do {
             let store = try Self.openStore(options)
             let journal = Journal(store: store, clock: options.clock, calendar: options.calendar)
