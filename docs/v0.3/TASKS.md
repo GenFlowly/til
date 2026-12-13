@@ -27,7 +27,7 @@ Status: `[ ]` to do, `[x]` done, `[-]` deferred.
 - Register the iCloud container `iCloud.com.genflowly.til`. Done by the owner.
 - On the app ID `com.genflowly.til`: iCloud with CloudKit, that container selected. Done by the owner.
   CI's `get_provisioning_profile` makes a new profile on its next run.
-- Push Notifications: not set up yet, so S7 is deferred.
+- Push Notifications on the app ID: turned on and saved by the owner, so S7 followed.
 
 ### S1 Design `[x]`
 - Mock on the artifact canvas, then Figma after approval: Settings status line (no in-app switch; iOS Settings has
@@ -69,6 +69,7 @@ Status: `[ ]` to do, `[x]` done, `[-]` deferred.
   exporting Production (the `Day` type with its encrypted `payload`) `[x]`.
 - Owner: two devices on one iCloud account, per TEST_PLAN manual checks `[ ]`.
 
-### S7 Push notifications `[-]`
-- Turn on Push Notifications for the app ID, then add `aps-environment` and the remote-notification background mode,
-  so changes from another device arrive while the app is open instead of at the next foreground.
+### S7 Push notifications `[x]`
+- `aps-environment` entitlement and the remote-notification background mode; live sync registers for remote
+  notifications at launch. The engine creates its database subscription and handles the silent pushes, so a change
+  from another device arrives while the app is open. Launch and foreground fetches stay as a fallback.

@@ -45,7 +45,8 @@ and a stand-in for the sync engine's pending list. UI tests fix the sync state w
 
 ## 3. Manual checks (need iCloud, so on devices)
 - Schema deployed to Production before the TestFlight build is installed.
-- Two devices, one iCloud account: write on A; open B, the day appears. Edit different answers of the same day on both
+- Two devices, one iCloud account: write on A; open B, the day appears. With both open, a change on A shows up on B
+  without switching apps (silent push), usually within a minute. Edit different answers of the same day on both
   while one is offline; both edits survive. Delete one answer on A; it disappears on B.
 - New device: install, open; the download card shows, then "N days restored", then the daily question only if today is empty.
 - Delete all entries on A; B empties on its next open, and writing on A afterwards syncs normally.

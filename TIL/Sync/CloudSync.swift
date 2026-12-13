@@ -1,6 +1,7 @@
 import CloudKit
 import Foundation
 import Observation
+import UIKit
 
 /// iCloud sync as the screens see it: the status line in Settings, and the first download on a new iPhone.
 @MainActor
@@ -79,13 +80,16 @@ final class CloudSync {
         // A new iPhone (or a reinstall): wait for iCloud before asking about a day that may already be written.
         if available, !firstFetchDone, isEmpty { beginDownload() }
         await coordinator.start(database: container.privateCloudDatabase)
+        // The engine subscribes to the database and handles the silent pushes itself; registering lets them arrive,
+        // so a change made on another device shows up while TIL is open.
+        UIApplication.shared.registerForRemoteNotifications()
         if available, !firstFetchDone {
             do { try await coordinator.fetchNow() } catch { downloadFailed() }
         }
     }
 
-    /// Asks iCloud for changes from other devices. Without push notifications this is how they arrive: at launch
-    /// and whenever the app comes back to the front.
+    /// Asks iCloud for changes from other devices, at launch and whenever the app comes back to the front, in case a
+    /// push was missed.
     func refresh() async {
         try? await coordinator?.fetchNow()
     }

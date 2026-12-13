@@ -23,4 +23,5 @@ Friday 11 December 2026, 8:30 pm Los Angeles. Status: automated tests complete; 
 - Real iCloud. The simulator has no iCloud account. The schema (`CloudKit/schema.ckdb`) is in Development and Production,
   confirmed by exporting both, so a TestFlight build can sync; the manual checks in `TEST_PLAN.md` §3 need two devices
   on one account.
-- Push notifications (S7, deferred): without them, changes from another device arrive at launch and on foreground.
+- Push notifications (S7): silent pushes can't be delivered to a simulator without an iCloud account, so arrival while
+  the app is open is a device check (`TEST_PLAN.md` §3).
