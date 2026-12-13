@@ -36,6 +36,9 @@ and a stand-in for the sync engine's pending list. UI tests fix the sync state w
 - Every save reaches the listener; a refused save doesn't; Delete all empties the journal.
 
 ## 2. End to end (UI, `CloudSyncUITests`)
+- E12b Appearance takes effect at once: with Settings open, Light, Dark, Light and System each change the sheet (checked
+  from the screen's pixels), System returns to the iPhone's appearance, and the screen behind follows. Run on a light and
+  a dark simulator.
 - E14 Settings shows "Saved · just now", with no explanatory note and no iCloud switch in the app; accessibility audit.
 - E15 iCloud off: "Off" and where to turn it on.
 - E16 Delete all entries: confirmation names iCloud; Cancel keeps everything; Delete empties Settings, Calendar and Today.

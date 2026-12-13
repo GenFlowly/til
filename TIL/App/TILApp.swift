@@ -80,8 +80,25 @@ struct AppRoot: View {
         }
         .environment(boot.settings)
         .environment(AppRouter.shared)
-        .preferredColorScheme(boot.colorScheme)
+        .onAppear { WindowAppearance.apply(boot.colorScheme) }
+        .onChange(of: boot.colorScheme) { _, scheme in WindowAppearance.apply(scheme) }
         .task { await boot.start() }
+    }
+}
+
+/// Puts the chosen appearance on the app's windows, so every screen follows it at once, sheets included.
+/// `preferredColorScheme` didn't: after Dark, choosing Light left the open Settings sheet dark.
+@MainActor
+enum WindowAppearance {
+    static func apply(_ scheme: ColorScheme?) {
+        let style: UIUserInterfaceStyle = switch scheme {
+        case .light: .light
+        case .dark: .dark
+        default: .unspecified
+        }
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows { window.overrideUserInterfaceStyle = style }
+        }
     }
 }
 
