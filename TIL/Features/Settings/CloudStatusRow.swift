@@ -28,23 +28,23 @@ struct CloudStatusRow: View {
 enum CloudStatusText {
     static func value(_ status: CloudSync.Status, now: Date) -> String {
         switch status {
-        case .off: return "Off"
-        case .saving: return "Saving…"
-        case .full: return "iCloud is full"
-        case .saved(nil): return "Saved"
+        case .off: return String(localized: "Off", comment: "Timebox or iCloud switched off")
+        case .saving: return String(localized: "Saving…")
+        case .full: return String(localized: "iCloud is full")
+        case .saved(nil): return String(localized: "Saved")
         case .saved(let date?):
-            if now.timeIntervalSince(date) < 60 { return "Saved · just now" }
+            if now.timeIntervalSince(date) < 60 { return String(localized: "Saved · just now") }
             let relative = RelativeDateTimeFormatter()
             relative.unitsStyle = .short
-            return "Saved · \(relative.localizedString(for: date, relativeTo: now))"
+            return String(localized: "Saved · \(relative.localizedString(for: date, relativeTo: now))", comment: "%@ is how long ago, such as \"10 min. ago\"")
         }
     }
 
     /// Only when entries aren't reaching iCloud, and what to do about it.
     static func footnote(_ status: CloudSync.Status) -> String? {
         switch status {
-        case .off: "iCloud is off for TIL, so entries are only on this iPhone. Turn it on in the Settings app › your name › iCloud."
-        case .full: "New entries stay on this iPhone until there’s space in iCloud."
+        case .off: String(localized: "iCloud is off for TIL, so entries are only on this iPhone. Turn it on in the Settings app › your name › iCloud.")
+        case .full: String(localized: "New entries stay on this iPhone until there’s space in iCloud.")
         case .saving, .saved: nil
         }
     }
@@ -61,8 +61,8 @@ enum CloudStatusText {
     /// What "Delete all entries" will reach, said before it happens.
     static func deleteMessage(_ status: CloudSync.Status) -> String {
         switch status {
-        case .off: "Every day is removed from this iPhone. This can’t be undone. Export first if you want a copy."
-        case .saving, .saved, .full: "Every day is removed from this iPhone and from iCloud, so your other devices lose them too. This can’t be undone. Export first if you want a copy."
+        case .off: String(localized: "Every day is removed from this iPhone. This can’t be undone. Export first if you want a copy.")
+        case .saving, .saved, .full: String(localized: "Every day is removed from this iPhone and from iCloud, so your other devices lose them too. This can’t be undone. Export first if you want a copy.")
         }
     }
 }

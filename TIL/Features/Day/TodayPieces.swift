@@ -11,7 +11,7 @@ struct WeekStrip: View {
 
     var body: some View {
         VStack(alignment: alignment, spacing: 7) {
-            FieldLabel(text: "Last 7 days")
+            FieldLabel(text: String(localized: "Last 7 days"))
             HStack(spacing: 6) {
                 ForEach(days) { day in
                     WeekDot(state: day.state).frame(width: dot, height: dot)
@@ -97,7 +97,7 @@ struct PromiseCheckCard: View {
             : AnyLayout(HStackLayout(spacing: TILSpace.s8))
         VStack(alignment: .leading, spacing: TILSpace.s12) {
             VStack(alignment: .leading, spacing: TILSpace.s6) {
-                FieldLabel(text: "Yesterday you said")
+                FieldLabel(text: String(localized: "Yesterday you said"))
                 Text(promise.sentence)
                     .font(TILFont.headline)
                     .foregroundStyle(TILColor.textPrimary)

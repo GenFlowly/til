@@ -64,7 +64,7 @@ enum DayFormat {
 
     /// "December" in the current year, "December 2025" before it.
     static func monthTitle(_ day: DayKey, today: DayKey, calendar: Calendar) -> String {
-        day.year == today.year ? monthName(day, calendar: calendar) : "\(monthName(day, calendar: calendar)) \(year(day, calendar: calendar))"
+        day.year == today.year ? monthName(day, calendar: calendar) : day.date(in: calendar).formatted(style(calendar).month(.wide).year())
     }
 
     /// "Friday, December 11, 2026"

@@ -159,7 +159,7 @@ private struct PatternStatView: View {
         .padding(.vertical, 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(stat.label)
-        .accessibilityValue(stat.of.isEmpty ? stat.value : "\(stat.value) of \(stat.of.dropFirst(2))")
+        .accessibilityValue(stat.of.isEmpty ? stat.value : String(localized: "\(stat.value) of \(String(stat.of.dropFirst(2)))", comment: "Such as \"10 of 11\""))
         .accessibilityIdentifier("calendar.stat.\(stat.id)")
     }
 }
@@ -221,7 +221,7 @@ private struct MonthView: View {
 }
 
 private func dayValue(_ cell: CalendarCell) -> String {
-    cell.isFuture ? "Upcoming" : cell.filled.count == 3 ? "Complete" : "\(cell.filled.count) of 3"
+    cell.isFuture ? String(localized: "Upcoming") : cell.filled.count == 3 ? String(localized: "Complete") : String(localized: "\(cell.filled.count) of 3")
 }
 
 private struct DayCell: View {
@@ -233,7 +233,7 @@ private struct DayCell: View {
         Button(action: action) {
             ZStack {
                 DayRing(filled: cell.filled, size: .cell)
-                Text("\(cell.day.day)")
+                Text(cell.day.day, format: .number)
                     .font(cell.isToday ? Font.system(.footnote, weight: .bold) : TILFont.footnote)
                     .foregroundStyle(cell.isFuture ? TILColor.textSecondary : TILColor.textPrimary)
                     .lineLimit(1)
@@ -248,7 +248,7 @@ private struct DayCell: View {
         .buttonStyle(CellButtonStyle())
         .disabled(cell.isFuture)
         .accessibilityShowsLargeContentViewer { Text(DayFormat.long(cell.day, calendar: journal.calendar)) }
-        .accessibilityLabel(cell.isToday ? "Today, \(DayFormat.long(cell.day, calendar: journal.calendar))" : DayFormat.long(cell.day, calendar: journal.calendar))
+        .accessibilityLabel(cell.isToday ? String(localized: "Today, \(DayFormat.long(cell.day, calendar: journal.calendar))") : DayFormat.long(cell.day, calendar: journal.calendar))
         .accessibilityValue(dayValue(cell))
         .accessibilityIdentifier("calendar.day.\(cell.day)")
     }
@@ -264,7 +264,7 @@ private struct DayListRow: View {
             HStack(spacing: TILSpace.s12) {
                 DayRing(filled: cell.filled, size: .small)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(cell.isToday ? "Today" : DayFormat.medium(cell.day, calendar: journal.calendar))
+                    Text(cell.isToday ? String(localized: "Today") : DayFormat.medium(cell.day, calendar: journal.calendar))
                         .font(TILFont.body)
                         .foregroundStyle(TILColor.textPrimary)
                     Text(dayValue(cell)).font(TILFont.subhead).foregroundStyle(TILColor.textSecondary)

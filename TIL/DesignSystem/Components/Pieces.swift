@@ -91,12 +91,11 @@ struct ChoiceButton: View {
     }
 }
 
-/// A finished step collapsed to one line: accent check and the answer, optionally ending in a bold part
+/// A finished step collapsed to one line: accent check and the answer, which may carry a bold part
 /// ("Yesterday's promise: **Kept**").
 struct AnsweredRow: View {
     let color: Color
-    let text: String
-    var emphasis: String?
+    let text: Text
     var identifier: String?
     @ScaledMetric(relativeTo: .subheadline) private var mark: CGFloat = 16
     @Environment(\.dynamicTypeSize) private var dynamicType
@@ -110,7 +109,7 @@ struct AnsweredRow: View {
             .frame(width: mark, height: mark)
             .accessibilityHidden(true)
             // One line keeps the context compact; at accessibility sizes the whole answer wraps instead of truncating.
-            line
+            text
                 .font(TILFont.subhead)
                 .foregroundStyle(TILColor.textSecondary)
                 .lineLimit(dynamicType.isAccessibilitySize ? nil : 1)
@@ -120,11 +119,6 @@ struct AnsweredRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier ?? "")
-    }
-
-    private var line: Text {
-        guard let emphasis else { return Text(text) }
-        return Text(text) + Text(emphasis).fontWeight(.semibold).foregroundStyle(TILColor.textPrimary)
     }
 }
 

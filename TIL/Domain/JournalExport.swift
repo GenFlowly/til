@@ -3,26 +3,26 @@ import Foundation
 /// Every entry as one Markdown document, newest day first.
 enum JournalExport {
     static func markdown(_ entries: [DayEntry], calendar: Calendar) -> String {
-        var lines = ["# TIL entries", ""]
-        if entries.isEmpty { lines.append("Nothing written yet.") }
+        var lines = ["# \(String(localized: "TIL entries", comment: "Title of the export, and its file name"))", ""]
+        if entries.isEmpty { lines.append(String(localized: "Nothing written yet.")) }
         for entry in entries.sorted(by: { $0.day > $1.day }) {
             lines.append("## \(DayFormat.full(entry.day, calendar: calendar))")
             lines.append("")
             if let check = entry.promiseCheck {
-                lines.append("Yesterday\u{2019}s promise: \(check.summary)")
+                lines.append(String(localized: "Yesterday\u{2019}s promise: \(check.summary)"))
                 lines.append("")
             }
             for section in EntrySection.allCases where entry.filledSections.contains(section) {
                 lines.append("### \(section.title)")
                 if section == .tomorrow {
                     if let promise = entry.promise { lines.append("- \(promise.sentence)") }
-                    if let done = entry.promise?.doneWhenSentence ?? (entry.has(.doneWhen) ? "Done when \(entry.value(.doneWhen))." : nil) {
+                    if let done = entry.promise?.doneWhenSentence ?? (entry.has(.doneWhen) ? String(localized: "Done when \(entry.value(.doneWhen)).") : nil) {
                         lines.append("- \(done)")
                     }
                 } else {
                     for field in EntryField.allCases where field.section == section && entry.has(field) {
                         let value = field == .cause ? (entry.cause?.title ?? entry.value(field)) : DayEntry.trimmed(entry.value(field))
-                        lines.append("- \(field.label): \(value)")
+                        lines.append("- " + String(localized: "\(field.label): \(value)", comment: "A field and its answer in the export, such as \"Outcome: Shipped the fix\""))
                     }
                 }
                 lines.append("")
@@ -39,7 +39,7 @@ enum JournalExport {
     static func writeFile(_ markdown: String) throws -> URL {
         let directory = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appendingPathComponent("TIL entries.md")
+        let url = directory.appendingPathComponent(String(localized: "TIL entries") + ".md")
         try Data(markdown.utf8).write(to: url, options: [.atomic, .completeFileProtection])
         return url
     }

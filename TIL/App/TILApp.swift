@@ -203,7 +203,7 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) {
             if let days = restoredDays {
-                ToastView(message: "\(days) \(days == 1 ? "day" : "days") restored from iCloud", systemImage: "checkmark.icloud")
+                ToastView(message: String(localized: "\(days) days restored from iCloud"), systemImage: "checkmark.icloud")
                     .padding(.horizontal, TILSpace.s24)
                     .padding(.bottom, 64)
                     .transition(.move(edge: .bottom).combined(with: .opacity))

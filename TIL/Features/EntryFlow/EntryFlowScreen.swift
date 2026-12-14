@@ -68,7 +68,7 @@ private struct StepView: View {
                 if !model.answeredLines.isEmpty {
                     VStack(alignment: .leading, spacing: TILSpace.s8) {
                         ForEach(Array(model.answeredLines.enumerated()), id: \.offset) { index, line in
-                            AnsweredRow(color: line.section?.accent ?? TILColor.accentNext, text: line.text, identifier: "flow.answered.\(index)")
+                            AnsweredRow(color: line.section?.accent ?? TILColor.accentNext, text: Text(line.text), identifier: "flow.answered.\(index)")
                         }
                     }
                     .padding(.top, TILSpace.s12)
@@ -272,7 +272,7 @@ struct PromiseCheckPanel: View {
         // spacer; at larger sizes whole buttons wrap onto the next line instead.
         let buttons = stacked ? AnyLayout(FlowLayout(spacing: TILSpace.s8, lineSpacing: TILSpace.s8)) : AnyLayout(HStackLayout(spacing: TILSpace.s8))
         VStack(alignment: .leading, spacing: TILSpace.s10) {
-            PromiseCard(eyebrow: "Yesterday you said", promise: promise, identifier: "\(identifierPrefix).promise")
+            PromiseCard(eyebrow: String(localized: "Yesterday you said"), promise: promise, identifier: "\(identifierPrefix).promise")
             row {
                 Text("Did it happen?").font(TILFont.subhead).foregroundStyle(TILColor.textSecondary)
                 if !stacked { Spacer(minLength: TILSpace.s8) }
@@ -314,14 +314,14 @@ private struct SavedView: View {
                         .accessibilityIdentifier("saved.detail")
                     Spacer(minLength: TILSpace.s24)
                     if let promise = model.saved.promise {
-                        PromiseCard(eyebrow: "Tomorrow", promise: promise, identifier: "saved.promise")
+                        PromiseCard(eyebrow: String(localized: "Tomorrow"), promise: promise, identifier: "saved.promise")
                         Text("We\u{2019}ll ask how it went tomorrow.")
                             .font(TILFont.footnote)
                             .foregroundStyle(TILColor.textSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.top, TILSpace.s10)
                     }
-                    WideButton(title: "Close", identifier: "saved.close", action: onClose)
+                    WideButton(title: String(localized: "Close"), identifier: "saved.close", action: onClose)
                         .padding(.top, TILSpace.s20)
                 }
                 .padding(.horizontal, TILSpace.s24)

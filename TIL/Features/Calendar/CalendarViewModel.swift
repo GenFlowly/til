@@ -44,24 +44,26 @@ final class CalendarViewModel {
     var weekdaySymbols: [String] { WeekLayout.symbols(journal.calendar) }
 
     var streakLine: String {
-        if currentStreak > 0 { return "\(currentStreak)-day streak · longest \(longestStreak)" }
-        if longestStreak > 0 { return "Longest streak \(longestStreak) \(longestStreak == 1 ? "day" : "days")" }
-        return "Complete a day to start a streak"
+        if currentStreak > 0 { return String(localized: "\(currentStreak)-day streak · longest \(longestStreak)") }
+        if longestStreak > 0 { return String(localized: "Longest streak \(longestStreak) days") }
+        return String(localized: "Complete a day to start a streak")
     }
 
     var patterns: [PatternStat] {
         let soFar = max(stats.daysSoFar, 1)
+        let promisesKept = String(localized: "Promises kept")
         let promises = stats.promisesChecked == 0
-            ? PatternStat(id: "promises", value: "\u{2014}", of: "", fraction: 0, label: "Promises kept", section: .tomorrow)
+            ? PatternStat(id: "promises", value: "\u{2014}", of: "", fraction: 0, label: promisesKept, section: .tomorrow)
             : PatternStat(id: "promises", value: "\(stats.promisesKept)", of: "/ \(stats.promisesChecked)",
-                          fraction: Double(stats.promisesKept) / Double(stats.promisesChecked), label: "Promises kept", section: .tomorrow)
+                          fraction: Double(stats.promisesKept) / Double(stats.promisesChecked), label: promisesKept, section: .tomorrow)
         let blocker = stats.topCause.map {
             PatternStat(id: "blocker", value: $0.title, of: "", fraction: Double(stats.topCauseDays) / Double(soFar),
-                        label: "Blocker · \(stats.topCauseDays) \(stats.topCauseDays == 1 ? "day" : "days")", section: .fellShort)
-        } ?? PatternStat(id: "blocker", value: "None", of: "", fraction: 0, label: "No blocker yet", section: .fellShort)
+                        label: String(localized: "Blocker · \(stats.topCauseDays) days", comment: "On how many days this month the top cause was chosen"), section: .fellShort)
+        } ?? PatternStat(id: "blocker", value: String(localized: "None", comment: "No top cause this month"), of: "", fraction: 0,
+                         label: String(localized: "No blocker yet"), section: .fellShort)
         return [
             PatternStat(id: "days", value: "\(stats.daysComplete)", of: "/ \(stats.daysSoFar)",
-                        fraction: Double(stats.daysComplete) / Double(soFar), label: "Days complete", section: .accomplished),
+                        fraction: Double(stats.daysComplete) / Double(soFar), label: String(localized: "Days complete"), section: .accomplished),
             promises,
             blocker,
         ]

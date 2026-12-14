@@ -83,7 +83,7 @@ final class DayViewModel {
 
     var isToday: Bool { day == journal.today }
     var canAdd: Bool { journal.canAdd(to: day) }
-    var title: String { followsToday ? "Today" : DayFormat.medium(day, calendar: journal.calendar) }
+    var title: String { followsToday ? String(localized: "Today") : DayFormat.medium(day, calendar: journal.calendar) }
     var dateLine: String { DayFormat.long(day, calendar: journal.calendar) }
 
     /// Yesterday's promise is checked on today's page until answered.
@@ -123,30 +123,24 @@ final class DayViewModel {
 
     /// "6 of 7 complete", for VoiceOver and tests.
     var weekSummary: String {
-        "\(week.filter { $0.state == .complete }.count) of \(week.count) complete"
+        String(localized: "\(week.filter { $0.state == .complete }.count) of \(week.count) complete", comment: "Days complete in the last 7, such as \"6 of 7 complete\"")
     }
 
     /// The one next action on Today, until all three sections are written. Opens the flow at the first section
     /// with nothing in it.
     func writePrompt(timeboxMinutes: Int) -> WritePrompt? {
         guard followsToday, canAdd, !entry.isComplete else { return nil }
-        let locale = journal.calendar.locale ?? .current
         let total = EntrySection.allCases.count
         let start = EntrySection.allCases.first { !entry.filledSections.contains($0) } ?? .accomplished
         let written = entry.filledSections.count
         if written == 0 {
-            let questions = "\(NumberWords.capitalized(total, locale: locale)) questions"
-            let detail: String
-            switch timeboxMinutes {
-            case ..<1: detail = questions
-            case 1: detail = "\(questions), about one minute"
-            default: detail = "\(questions), about \(NumberWords.spelled(timeboxMinutes, locale: locale)) minutes"
-            }
-            return WritePrompt(title: asksPromiseCheck ? "Then write today" : "Write today", detail: detail, start: start)
+            let questions = NumberWords.questions(total)
+            let detail = timeboxMinutes < 1 ? questions
+                : String(localized: "\(questions), about \(NumberWords.minutes(timeboxMinutes))", comment: "Such as \"Three questions, about five minutes\"")
+            let title = asksPromiseCheck ? String(localized: "Then write today") : String(localized: "Write today")
+            return WritePrompt(title: title, detail: detail, start: start)
         }
-        let left = total - written
-        let detail = left == 1 ? "One question left" : "\(NumberWords.capitalized(left, locale: locale)) questions left"
-        return WritePrompt(title: "Finish today", detail: detail, start: start)
+        return WritePrompt(title: String(localized: "Finish today"), detail: NumberWords.questionsLeft(total - written), start: start)
     }
 
     /// Sections with something written, in the order they are asked.
@@ -157,7 +151,7 @@ final class DayViewModel {
     /// Under Today's answers: how to change them, and "Noted." once the day is complete.
     var todayFootnote: String? {
         guard !writtenSections.isEmpty else { return nil }
-        return entry.isComplete ? "Noted. Tap a line to change it." : "Tap a line to change it."
+        return entry.isComplete ? String(localized: "Noted. Tap a line to change it.") : String(localized: "Tap a line to change it.")
     }
 
     /// An answer as Today shows it, without its field label: "Done when" reads as a sentence.
@@ -171,7 +165,7 @@ final class DayViewModel {
         for field in EntryField.allCases where field.section == section {
             switch field {
             case .trigger:
-                if let promise = entry.promise { rows.append(Row(kind: .promise, label: "If \u{2026} then", value: promise.sentence)) }
+                if let promise = entry.promise { rows.append(Row(kind: .promise, label: Self.promiseLabel, value: promise.sentence)) }
             case .action:
                 continue
             case .cause:
@@ -184,12 +178,15 @@ final class DayViewModel {
     }
 
     /// Today only, while the section still has something unasked.
+    /// The label of the promise row, which covers both the trigger and the action.
+    private static var promiseLabel: String { String(localized: "If \u{2026} then", comment: "Label of the promise row: If [trigger] then [action]") }
+
     func showsAddRow(_ section: EntrySection) -> Bool {
         canAdd && section.fields.contains { !entry.has($0) }
     }
 
     func addLabel(_ section: EntrySection) -> String {
-        entry.filledSections.contains(section) ? "Add more" : section.addLabel
+        entry.filledSections.contains(section) ? String(localized: "Add more") : section.addLabel
     }
 
     func editText(for kind: RowKind) -> String {
@@ -233,9 +230,9 @@ final class DayViewModel {
         var next = entry
         for field in kind.fields { next.remove(field) }
         guard next != previous else { return }
-        let label = kind == .promise ? "If \u{2026} then" : kind.fields.first?.label ?? ""
+        let label = kind == .promise ? Self.promiseLabel : kind.fields.first?.label ?? ""
         if await save(next) {
-            undo = Undo(message: "Removed \u{201C}\(label)\u{201D}", previous: previous)
+            undo = Undo(message: String(localized: "Removed \u{201C}\(label)\u{201D}", comment: "Toast after a swipe delete; %@ is the field's label"), previous: previous)
         }
     }
 

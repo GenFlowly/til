@@ -166,7 +166,9 @@ struct DayScreen: View {
     }
 
     private func promiseCheckLine(_ check: PromiseCheck) -> some View {
-        AnsweredRow(color: TILColor.accentNext, text: "Yesterday\u{2019}s promise: ", emphasis: check.summary, identifier: "day.promiseCheck")
+        AnsweredRow(color: TILColor.accentNext,
+                    text: Text("Yesterday\u{2019}s promise: \(Text(check.summary).fontWeight(.semibold).foregroundStyle(TILColor.textPrimary))"),
+                    identifier: "day.promiseCheck")
             .padding(.horizontal, TILSpace.s4)
             .padding(.top, TILSpace.s14)
     }
@@ -312,7 +314,7 @@ struct DayScreen: View {
         }
     }
 
-    private func inlineField(_ prompt: String?, text: Binding<String>, focus: EditFocus, id: String) -> some View {
+    private func inlineField(_ prompt: LocalizedStringKey?, text: Binding<String>, focus: EditFocus, id: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: TILSpace.s6) {
             if let prompt { Text(prompt).font(TILFont.body).foregroundStyle(TILColor.textSecondary) }
             TextField("", text: text, axis: .vertical)
@@ -373,7 +375,7 @@ struct DayScreen: View {
     @ViewBuilder
     private func toast(_ model: DayViewModel) -> some View {
         if let undo = model.undo {
-            ToastView(message: undo.message, actionTitle: "Undo") { Task { await model.undoLastDelete() } }
+            ToastView(message: undo.message, actionTitle: String(localized: "Undo")) { Task { await model.undoLastDelete() } }
                 .padding(.horizontal, TILSpace.s24)
                 .padding(.bottom, TILSpace.s8)
                 .transition(.move(edge: .bottom).combined(with: .opacity))

@@ -59,3 +59,15 @@ Why this shape, from habit research:
   a person who picked a length, 5 included, keeps it.
 - Tests: `SettingsTests`, E1 (3:00), E12 (10 min now, since 3 is the default), E19 and E23 ("about three minutes").
   README and `TEST_PLAN.md` say three minutes.
+
+### T8 Every string ready for translation `[x]`
+- Why: no copy was localizable. SwiftUI literals would have reached a catalog, but most copy is built as `String` in
+  models and view models, plurals were picked by hand, and spelled-out numbers used the region's language next to
+  English words ("Drei questions left").
+- `TIL/Localizable.xcstrings`, English only, holds all 145 strings. Copy outside SwiftUI literals goes through
+  `String(localized:)`; component parameters stay `String` because some carry what the person wrote.
+- Counts use the catalog's plural forms ("1 day so far", "Blocker · 1 day"). Number words come from `NumberWords`,
+  which spells in the app's language and lets the count pick the noun's form ("One question left").
+- Whole sentences are single format strings, so word order can change: the promise sentence, "Saved · 10 min. ago",
+  "Yesterday's promise: **Kept**", the export lines. "December 2025" comes from a date format.
+- Tests: `LocalizationTests` for singular and plural forms; the existing copy assertions pass unchanged.

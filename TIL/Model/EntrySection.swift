@@ -13,16 +13,16 @@ enum EntrySection: String, CaseIterable, Identifiable, Sendable, Codable {
 
     var title: String {
         switch self {
-        case .accomplished: "Accomplished"
-        case .fellShort: "Fell short"
-        case .tomorrow: "Tomorrow's promise"
+        case .accomplished: String(localized: "Accomplished")
+        case .fellShort: String(localized: "Fell short")
+        case .tomorrow: String(localized: "Tomorrow's promise")
         }
     }
 
     /// The section's name inside Today's answers card, where space is tighter: "Tomorrow" for the promise.
     var shortTitle: String {
         switch self {
-        case .tomorrow: "Tomorrow"
+        case .tomorrow: String(localized: "Tomorrow")
         default: title
         }
     }
@@ -30,18 +30,18 @@ enum EntrySection: String, CaseIterable, Identifiable, Sendable, Codable {
     /// The question at the top of the step.
     var question: String {
         switch self {
-        case .accomplished: "What did you ship today?"
-        case .fellShort: "Where did it fall short?"
-        case .tomorrow: "One promise for tomorrow"
+        case .accomplished: String(localized: "What did you ship today?")
+        case .fellShort: String(localized: "Where did it fall short?")
+        case .tomorrow: String(localized: "One promise for tomorrow")
         }
     }
 
     /// Label of the Today row that opens the entry flow at this step.
     var addLabel: String {
         switch self {
-        case .accomplished: "Add what you shipped"
-        case .fellShort: "Add where it fell short"
-        case .tomorrow: "Add tomorrow's promise"
+        case .accomplished: String(localized: "Add what you shipped")
+        case .fellShort: String(localized: "Add where it fell short")
+        case .tomorrow: String(localized: "Add tomorrow's promise")
         }
     }
 
@@ -105,29 +105,29 @@ enum EntryField: String, CaseIterable, Identifiable, Sendable, Codable {
     /// Small caps label above the value, in the flow and the day view.
     var label: String {
         switch self {
-        case .outcome: "Outcome"
-        case .helped: "What helped"
-        case .learnt: "Learnt"
-        case .intended: "Intended"
-        case .cause: "Cause"
-        case .prevented: "What prevented it"
-        case .trigger: "If"
-        case .action: "Then I will"
-        case .doneWhen: "Done when"
+        case .outcome: String(localized: "Outcome")
+        case .helped: String(localized: "What helped")
+        case .learnt: String(localized: "Learnt")
+        case .intended: String(localized: "Intended")
+        case .cause: String(localized: "Cause")
+        case .prevented: String(localized: "What prevented it")
+        case .trigger: String(localized: "If", comment: "Label of the promise's trigger: If [standup ends]")
+        case .action: String(localized: "Then I will", comment: "Label of the promise's action: Then I will [open the hardest ticket first]")
+        case .doneWhen: String(localized: "Done when", comment: "Label of the promise's result: Done when [the ticket has a PR by 3pm]")
         }
     }
 
     var placeholder: String {
         switch self {
-        case .outcome: "A concrete outcome. One line is enough"
-        case .helped: "The action that helped"
+        case .outcome: String(localized: "A concrete outcome. One line is enough")
+        case .helped: String(localized: "The action that helped")
         case .learnt: ""
-        case .intended: "What you meant to do"
+        case .intended: String(localized: "What you meant to do")
         case .cause: ""
-        case .prevented: "What got in the way, specifically"
-        case .trigger: "a trigger"
-        case .action: "a specific action"
-        case .doneWhen: "a measurable result"
+        case .prevented: String(localized: "What got in the way, specifically")
+        case .trigger: String(localized: "a trigger", comment: "Placeholder after \"If\"; lowercase, mid-sentence")
+        case .action: String(localized: "a specific action", comment: "Placeholder after \"then I will\"; lowercase, mid-sentence")
+        case .doneWhen: String(localized: "a measurable result", comment: "Placeholder after \"Done when\"; lowercase, mid-sentence")
         }
     }
 }
@@ -136,7 +136,16 @@ enum EntryField: String, CaseIterable, Identifiable, Sendable, Codable {
 enum Cause: String, CaseIterable, Identifiable, Sendable, Codable {
     case planning, distraction, energy, skill, dependency
     var id: String { rawValue }
-    var title: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .planning: String(localized: "planning", comment: "Cause chip; lowercase in English")
+        case .distraction: String(localized: "distraction", comment: "Cause chip; lowercase in English")
+        case .energy: String(localized: "energy", comment: "Cause chip; lowercase in English")
+        case .skill: String(localized: "skill", comment: "Cause chip; lowercase in English")
+        case .dependency: String(localized: "dependency", comment: "Cause chip; lowercase in English")
+        }
+    }
 }
 
 /// The answer to "Did it happen?" about yesterday's promise, stored on the day it was asked.
@@ -146,18 +155,18 @@ enum PromiseCheck: String, CaseIterable, Identifiable, Sendable, Codable {
 
     var buttonTitle: String {
         switch self {
-        case .yes: "Yes"
-        case .partly: "Partly"
-        case .no: "No"
+        case .yes: String(localized: "Yes", comment: "Answer to \"Did it happen?\"")
+        case .partly: String(localized: "Partly", comment: "Answer to \"Did it happen?\", and how yesterday's promise went")
+        case .no: String(localized: "No", comment: "Answer to \"Did it happen?\"")
         }
     }
 
     /// Short summary once answered: "Yesterday's promise · Kept".
     var summary: String {
         switch self {
-        case .yes: "Kept"
-        case .partly: "Partly"
-        case .no: "Not kept"
+        case .yes: String(localized: "Kept", comment: "How yesterday's promise went")
+        case .partly: String(localized: "Partly", comment: "Answer to \"Did it happen?\", and how yesterday's promise went")
+        case .no: String(localized: "Not kept", comment: "How yesterday's promise went")
         }
     }
 }

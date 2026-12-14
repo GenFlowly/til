@@ -26,7 +26,7 @@ struct SettingsScreen: View {
                     }
 
                     group("Daily question",
-                          note: settings.notificationsDenied ? "Notifications are off for TIL. Turn them on in the Settings app, then try again." : nil) {
+                          note: settings.notificationsDenied ? String(localized: "Notifications are off for TIL. Turn them on in the Settings app, then try again.") : nil) {
                         card {
                             Toggle("Ask me every day", isOn: Binding(
                                 get: { settings.dailyQuestionEnabled },
@@ -145,9 +145,9 @@ struct SettingsScreen: View {
 
     /// Small caps caption and the controls, as in the Figma Settings sheet. A note appears only when something needs
     /// fixing (notifications refused, iCloud off or full); the controls explain themselves otherwise.
-    private func group<Content: View>(_ title: String, note: String? = nil, @ViewBuilder content: () -> Content) -> some View {
+    private func group<Content: View>(_ title: LocalizedStringResource, note: String? = nil, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: TILSpace.s8) {
-            FieldLabel(text: title)
+            FieldLabel(text: String(localized: title))
                 .padding(.leading, TILSpace.s4)
                 .accessibilityAddTraits(.isHeader)
             content()

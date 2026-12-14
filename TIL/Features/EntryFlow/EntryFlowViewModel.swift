@@ -67,13 +67,13 @@ final class EntryFlowViewModel {
 
     var stepLabel: String {
         guard let section else { return "" }
-        return "\(section.step) of \(EntrySection.allCases.count)"
+        return String(localized: "\(section.step) of \(EntrySection.allCases.count)", comment: "Step in the entry flow, such as \"1 of 3\"")
     }
 
-    var actionTitle: String { section == .tomorrow ? "Done" : "Next" }
+    var actionTitle: String { section == .tomorrow ? String(localized: "Done") : String(localized: "Next") }
 
     /// "Today" for the first two steps, "Tomorrow" for the promise.
-    var eyebrow: String { section == .tomorrow ? "Tomorrow" : "Today" }
+    var eyebrow: String { section == .tomorrow ? String(localized: "Tomorrow") : String(localized: "Today") }
 
     /// Yesterday's promise is asked once, at the top of the first step, until it is answered.
     var asksPromiseCheck: Bool { section == .accomplished && yesterdaysPromise != nil && draft.promiseCheck == nil }
@@ -83,7 +83,7 @@ final class EntryFlowViewModel {
         guard let section else { return [] }
         var lines: [(EntrySection?, String)] = []
         if yesterdaysPromise != nil, let check = draft.promiseCheck, section != .tomorrow {
-            lines.append((nil, "Yesterday\u{2019}s promise · \(check.summary)"))
+            lines.append((nil, String(localized: "Yesterday\u{2019}s promise · \(check.summary)", comment: "%@ is Kept, Partly or Not kept")))
         }
         for earlier in EntrySection.allCases where earlier.step < section.step {
             let summary = draft.summary(of: earlier)
@@ -153,20 +153,16 @@ final class EntryFlowViewModel {
     var savedDetail: String {
         let entry = saved
         if entry.isComplete {
-            return "Day \(max(streakAfterSave, 1)) kept. \(durationText)."
+            return String(localized: "Day \(max(streakAfterSave, 1)) kept. \(durationText).", comment: "%2$@ is how long writing took, such as \"Four minutes\"")
         }
         let count = entry.filledSections.count
-        return count == 0 ? "Nothing written yet. Come back any time." : "\(count) of 3 today. Add the rest any time."
+        return count == 0 ? String(localized: "Nothing written yet. Come back any time.") : String(localized: "\(count) of 3 today. Add the rest any time.")
     }
 
     var durationText: String {
         let seconds = (finishedAt ?? journal.clock.now()).timeIntervalSince(openedAt)
         let minutes = Int(seconds / 60)
-        switch minutes {
-        case ..<1: return "Under a minute"
-        case 1: return "One minute"
-        default: return NumberWords.capitalized(minutes, locale: journal.calendar.locale ?? .current) + " minutes"
-        }
+        return minutes < 1 ? String(localized: "Under a minute") : NumberWords.minutes(minutes, capitalized: true)
     }
 
     // MARK: Timebox

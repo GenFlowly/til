@@ -7,9 +7,9 @@ enum Appearance: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .system: "System"
-        case .light: "Light"
-        case .dark: "Dark"
+        case .system: String(localized: "System", comment: "Appearance: follow the iPhone's setting")
+        case .light: String(localized: "Light", comment: "Appearance")
+        case .dark: String(localized: "Dark", comment: "Appearance")
         }
     }
 
@@ -103,7 +103,9 @@ final class AppSettings {
         dailyQuestionMinutes = (parts.hour ?? 21) * 60 + (parts.minute ?? 0)
     }
 
-    static func timeboxTitle(_ minutes: Int) -> String { minutes == 0 ? "Off" : "\(minutes) min" }
+    static func timeboxTitle(_ minutes: Int) -> String {
+        minutes == 0 ? String(localized: "Off", comment: "Timebox or iCloud switched off") : String(localized: "\(minutes) min", comment: "Timebox length")
+    }
 }
 
 /// Schedules the daily question. Behind a protocol so tests never touch the real notification centre.
@@ -122,8 +124,8 @@ struct NotificationScheduler: DailyQuestionScheduler {
 
     func schedule(minutesAfterMidnight minutes: Int) async {
         let content = UNMutableNotificationContent()
-        content.title = "What did you ship today?"
-        content.body = "Three short answers. One line each is enough."
+        content.title = String(localized: "What did you ship today?")
+        content.body = String(localized: "Three short answers. One line each is enough.")
         content.sound = .default
         var when = DateComponents()
         when.hour = minutes / 60

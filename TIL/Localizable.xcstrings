@@ -1,0 +1,468 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+      "shouldTranslate" : false
+    },
+    "%@ of %@" : {
+      "comment" : "Such as \"10 of 11\"",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "%@, about %@" : {
+      "comment" : "Such as \"Three questions, about five minutes\"",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, about %2$@"
+          }
+        }
+      }
+    },
+    "%@: %@" : {
+      "comment" : "A field and its answer in the export, such as \"Outcome: Shipped the fix\"",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "%lld %@ minutes" : {
+      "comment" : "Shows only %2$@, the number in words; %1$lld picks the plural",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@minutes@"
+          },
+          "substitutions" : {
+            "minutes" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ minute"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ minutes"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld %@ questions" : {
+      "comment" : "Shows only %2$@, the number in words at the start of a sentence; %1$lld picks the plural",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@questions@"
+          },
+          "substitutions" : {
+            "questions" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ question"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ questions"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld %@ questions left" : {
+      "comment" : "Shows only %2$@, the number in words at the start of a sentence; %1$lld picks the plural",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@questions@"
+          },
+          "substitutions" : {
+            "questions" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ question left"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ questions left"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld days restored from iCloud" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day restored from iCloud"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days restored from iCloud"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld days so far" : {
+      "comment" : "Days downloaded from iCloud",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day so far"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days so far"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "comment" : "Timebox length"
+    },
+    "%lld of %lld" : {
+      "comment" : "Step in the entry flow, such as \"1 of 3\"",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld complete" : {
+      "comment" : "Days complete in the last 7, such as \"6 of 7 complete\"",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld complete"
+          }
+        }
+      }
+    },
+    "%lld of 3" : {},
+    "%lld of 3 today. Add the rest any time." : {},
+    "%lld-day streak · longest %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld-day streak · longest %2$lld"
+          }
+        }
+      }
+    },
+    "A concrete outcome. One line is enough" : {},
+    "Accomplished" : {},
+    "Add more" : {},
+    "Add tomorrow's promise" : {},
+    "Add what you shipped" : {},
+    "Add where it fell short" : {},
+    "Answer" : {},
+    "Appearance" : {},
+    "Ask me every day" : {},
+    "At" : {},
+    "Blocker · %lld days" : {
+      "comment" : "On how many days this month the top cause was chosen",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocker · %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Blocker · %lld days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Calendar" : {},
+    "Cancel" : {},
+    "Can’t reach iCloud right now" : {},
+    "Cause" : {},
+    "Checking iCloud…" : {},
+    "Close" : {},
+    "Complete" : {},
+    "Complete a day to start a streak" : {},
+    "Copy" : {},
+    "Countdown while writing" : {},
+    "Daily question" : {},
+    "Dark" : {
+      "comment" : "Appearance"
+    },
+    "Data" : {},
+    "Day %lld" : {},
+    "Day %lld kept. %@." : {
+      "comment" : "%2$@ is how long writing took, such as \"Four minutes\"",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Day %1$lld kept. %2$@."
+          }
+        }
+      }
+    },
+    "Days complete" : {},
+    "Delete" : {},
+    "Delete all entries" : {},
+    "Delete all entries?" : {},
+    "Describe the process, not yourself." : {},
+    "Did it happen?" : {},
+    "Done" : {},
+    "Done when" : {
+      "comment" : "Label of the promise's result: Done when [the ticket has a PR by 3pm]"
+    },
+    "Done when %@." : {},
+    "Double-tap to edit" : {},
+    "Every day is removed from this iPhone and from iCloud, so your other devices lose them too. This can’t be undone. Export first if you want a copy." : {},
+    "Every day is removed from this iPhone. This can’t be undone. Export first if you want a copy." : {},
+    "Export entries" : {},
+    "Fell short" : {},
+    "Finish today" : {},
+    "Getting your entries from iCloud" : {},
+    "I will %@." : {},
+    "If" : {
+      "comment" : "Label of the promise's trigger: If [standup ends]"
+    },
+    "If %@, I will %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "If %1$@, I will %2$@."
+          }
+        }
+      }
+    },
+    "If %@…" : {
+      "comment" : "A promise with a trigger and no action yet"
+    },
+    "If … then" : {
+      "comment" : "Label of the promise row: If [trigger] then [action]"
+    },
+    "Intended" : {},
+    "Kept" : {
+      "comment" : "How yesterday's promise went"
+    },
+    "Last 7 days" : {},
+    "Learnt" : {},
+    "Light" : {
+      "comment" : "Appearance"
+    },
+    "Longest streak %lld days" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Longest streak %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Longest streak %lld days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Missed days happen. Tomorrow is a fresh one." : {},
+    "New entries stay on this iPhone until there’s space in iCloud." : {},
+    "Next" : {},
+    "No" : {
+      "comment" : "Answer to \"Did it happen?\""
+    },
+    "No blocker yet" : {},
+    "None" : {
+      "comment" : "No top cause this month"
+    },
+    "Not kept" : {
+      "comment" : "How yesterday's promise went"
+    },
+    "Noted." : {},
+    "Noted. Tap a line to change it." : {},
+    "Noted. Your entry is saved." : {},
+    "Nothing noted" : {},
+    "Nothing to export yet" : {},
+    "Nothing written" : {},
+    "Nothing written yet." : {},
+    "Nothing written yet. Come back any time." : {},
+    "Notifications are off for TIL. Turn them on in the Settings app, then try again." : {},
+    "Off" : {
+      "comment" : "Timebox or iCloud switched off"
+    },
+    "One promise for tomorrow" : {},
+    "One promise. Specific beats ambitious." : {},
+    "Outcome" : {},
+    "Partly" : {
+      "comment" : "Answer to \"Did it happen?\", and how yesterday's promise went"
+    },
+    "Past days can be corrected, not filled in." : {},
+    "Progress" : {},
+    "Promises kept" : {},
+    "Removed “%@”" : {
+      "comment" : "Toast after a swipe delete; %@ is the field's label"
+    },
+    "Saved" : {},
+    "Saved · %@" : {
+      "comment" : "%@ is how long ago, such as \"10 min. ago\""
+    },
+    "Saved · just now" : {},
+    "Saving…" : {},
+    "Scrolls to this month" : {},
+    "Settings" : {},
+    "System" : {
+      "comment" : "Appearance: follow the iPhone's setting"
+    },
+    "TIL entries" : {
+      "comment" : "Title of the export, and its file name"
+    },
+    "Tap a line to change it." : {},
+    "That day hasn't happened yet." : {},
+    "The action that helped" : {},
+    "Then I will" : {
+      "comment" : "Label of the promise's action: Then I will [open the hardest ticket first]"
+    },
+    "Then write today" : {},
+    "Three short answers. One line each is enough." : {},
+    "Time left" : {},
+    "Timebox" : {},
+    "Today" : {},
+    "Today, %@" : {},
+    "Today’s question opens once they’re here." : {},
+    "Tomorrow" : {},
+    "Tomorrow's promise" : {},
+    "Under a minute" : {},
+    "Undo" : {},
+    "Upcoming" : {},
+    "We’ll ask how it went tomorrow." : {},
+    "What did you ship today?" : {},
+    "What got in the way, specifically" : {},
+    "What helped" : {},
+    "What prevented it" : {},
+    "What you meant to do" : {},
+    "Where did it fall short?" : {},
+    "Write today" : {},
+    "Write today’s entry" : {},
+    "Yes" : {
+      "comment" : "Answer to \"Did it happen?\""
+    },
+    "Yesterday you said" : {},
+    "Yesterday’s promise · %@" : {
+      "comment" : "%@ is Kept, Partly or Not kept"
+    },
+    "Yesterday’s promise: %@" : {},
+    "Your entries will appear here when you’re back online. Nothing is lost." : {},
+    "Your journal could not be opened" : {},
+    "a measurable result" : {
+      "comment" : "Placeholder after \"Done when\"; lowercase, mid-sentence"
+    },
+    "a specific action" : {
+      "comment" : "Placeholder after \"then I will\"; lowercase, mid-sentence"
+    },
+    "a trigger" : {
+      "comment" : "Placeholder after \"If\"; lowercase, mid-sentence"
+    },
+    "dependency" : {
+      "comment" : "Cause chip; lowercase in English"
+    },
+    "distraction" : {
+      "comment" : "Cause chip; lowercase in English"
+    },
+    "energy" : {
+      "comment" : "Cause chip; lowercase in English"
+    },
+    "iCloud" : {},
+    "iCloud is full" : {},
+    "iCloud is off for TIL, so entries are only on this iPhone. Turn it on in the Settings app › your name › iCloud." : {},
+    "planning" : {
+      "comment" : "Cause chip; lowercase in English"
+    },
+    "skill" : {
+      "comment" : "Cause chip; lowercase in English"
+    },
+    "then I will" : {}
+  },
+  "version" : "1.0"
+}

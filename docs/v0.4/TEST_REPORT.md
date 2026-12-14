@@ -21,3 +21,4 @@ Run against `TEST_PLAN.md` (and the v0.2 and v0.3 plans) on Xcode 27.2, iOS 26.5
 | End to end (`TILUITests`) | 29 of 29 on "TIL iPhone 17 Pro" (5 new in `TodayUITests`). On the default "iPhone 17 Pro" simulator, 27 of 29: the two failures are T5. |
 | Whole run (`xcodebuild test`) | 181 of 181, `final-run2.xcresult`. |
 | T7, default countdown 3 minutes | Unit 153 of 153 with T7 alone. With the localization work (T8) on top, the whole run passed: 169 unit and 29 UI tests on "TIL iPhone 17 Pro". |
+| T8, every string ready for translation | Whole run passed: 169 unit (3 new in `LocalizationTests`) and 29 UI tests on "TIL iPhone 17 Pro". English text unchanged: every existing copy assertion passes as written. |
