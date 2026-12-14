@@ -19,6 +19,14 @@ enum EntrySection: String, CaseIterable, Identifiable, Sendable, Codable {
         }
     }
 
+    /// The section's name inside Today's answers card, where space is tighter: "Tomorrow" for the promise.
+    var shortTitle: String {
+        switch self {
+        case .tomorrow: "Tomorrow"
+        default: title
+        }
+    }
+
     /// The question at the top of the step.
     var question: String {
         switch self {

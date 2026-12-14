@@ -47,18 +47,32 @@ final class AccessibilityUITests: TILUITestCase {
         try audit("Settings (\(label))")
     }
 
+    /// Today before anything is written (the check card and the Write row), in a launch of its own: closing the flow
+    /// to reach it would change the keyboard state the walk's flow audits run in.
+    private func auditTodayBeforeWriting(_ label: String, appearance: String?, extra: [String] = []) throws {
+        launch(seed: "streak", appearance: appearance, autostart: false, extra: extra)
+        XCTAssertTrue(app.buttons["today.write"].waitForExistence(timeout: 5))
+        screenshot("today-before-writing-\(label)")
+        try audit("Today before writing (\(label))")
+        app.terminate()
+    }
+
     func testLightAppearance() throws {
+        try auditTodayBeforeWriting("light", appearance: "light")
         launch(seed: "streak", appearance: "light")
         try walkAllScreens("light")
     }
 
     func testDarkAppearance() throws {
+        try auditTodayBeforeWriting("dark", appearance: "dark")
         launch(seed: "streak", appearance: "dark")
         try walkAllScreens("dark")
     }
 
     func testLargestAccessibilityTextSize() throws {
-        launch(seed: "streak", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        try auditTodayBeforeWriting("ax-xxxl", appearance: nil, extra: largest)
+        launch(seed: "streak", extra: largest)
         try walkAllScreens("ax-xxxl")
     }
 }

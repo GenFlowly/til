@@ -200,21 +200,23 @@ struct DayViewModelTests {
         #expect(model.isMissedDay)
     }
 
-    @Test func todayOffersAddRowsAndThePromiseCheck() async throws {
+    /// Add rows are what today shows when opened from the calendar; the Today tab uses one Write row instead.
+    @Test func todayAsksThePromiseAndKnowsWhatIsStillUnasked() async throws {
         let journal = try Fixtures.journal()
         try await DemoData.seed(.streak, into: journal)
         let model = DayViewModel(journal: journal)
         await model.load()
         #expect(model.title == "Today")
         #expect(model.dateLine == "Friday, December 11")
-        #expect(model.streak == 12)
+        #expect(model.weekSummary == "6 of 7 complete")
         #expect(!model.isMissedDay)
         #expect(model.asksPromiseCheck)
+        #expect(model.answeredPromiseCheck == nil)
         #expect(EntrySection.allCases.allSatisfy(model.showsAddRow))
         #expect(model.addLabel(.accomplished) == "Add what you shipped")
         await model.answerPromise(.yes)
         #expect(!model.asksPromiseCheck)
-        #expect(model.promiseCheckLine == "Yesterday\u{2019}s promise · Kept")
+        #expect(model.answeredPromiseCheck == .yes)
         await model.update(.outcome, text: "Shipped")
         #expect(model.addLabel(.accomplished) == "Add more", "What helped is still unasked")
         await model.update(.helped, text: "Pairing")

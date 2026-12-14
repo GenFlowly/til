@@ -56,6 +56,12 @@ struct DayEntryTests {
         #expect(Fixtures.entry(Fixtures.today, [.doneWhen: "done"]).promise == nil, "no promise without a trigger or an action")
     }
 
+    @Test func doneWhenReadsAsOneSentence() {
+        #expect(TomorrowPromise.doneWhenSentence(for: "  the PR is merged. ") == "Done when the PR is merged.", "no doubled full stop")
+        #expect(TomorrowPromise.doneWhenSentence(for: "the draft is shared!") == "Done when the draft is shared.")
+        #expect(TomorrowPromise.doneWhenSentence(for: "   ") == nil)
+    }
+
     @Test func summariesForAnsweredRows() {
         let entry = Fixtures.full(Fixtures.today)
         #expect(entry.summary(of: .accomplished) == "Shipped the fix · Pairing")

@@ -6,18 +6,21 @@ import SwiftUI
 /// Above each section of a day: accent dot and small caps title.
 struct SectionHeaderView: View {
     let section: EntrySection
+    /// The name to show; the section's full title unless a screen needs a shorter one.
+    var title: String?
     @ScaledMetric(relativeTo: .caption) private var dot: CGFloat = 8
 
     var body: some View {
+        let name = title ?? section.title
         HStack(spacing: TILSpace.s8) {
             Circle().fill(section.accent).frame(width: dot, height: dot)
-            Text(section.title.uppercased())
+            Text(name.uppercased())
                 .font(TILFont.label)
                 .tracking(0.6)
                 .foregroundStyle(TILColor.textSecondary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(section.title)
+        .accessibilityLabel(name)
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -35,10 +38,12 @@ struct FieldLabel: View {
     }
 }
 
-/// A cause for falling short. Selected: tinted fill and accent border.
+/// A cause for falling short. Selected: tinted fill and accent border. `outlined` drops the fill, for a chip alone on a
+/// wide row (Today), where a pale capsule on white would read as the foreground and fail contrast.
 struct CauseChip: View {
     let cause: Cause
     let selected: Bool
+    var outlined = false
     var action: (() -> Void)?
 
     var body: some View {
@@ -47,7 +52,7 @@ struct CauseChip: View {
             .foregroundStyle(selected ? TILColor.textPrimary : TILColor.textSecondary)
             .padding(.horizontal, TILSpace.s12)
             .padding(.vertical, TILSpace.s6)
-            .background(selected ? TILColor.tintLearnt : .clear, in: Capsule())
+            .background(selected && !outlined ? TILColor.tintLearnt : .clear, in: Capsule())
             .overlay(Capsule().strokeBorder(selected ? TILColor.accentLearnt : TILColor.borderHairline, lineWidth: 1))
         if let action {
             Button(action: action) { label.frame(minHeight: 44).contentShape(Rectangle()) }
@@ -61,10 +66,12 @@ struct CauseChip: View {
     }
 }
 
-/// Yes / Partly / No for yesterday's promise.
+/// Yes / Partly / No for yesterday's promise. On Today the three share the card's width, on the canvas colour.
 struct ChoiceButton: View {
     let title: String
     let identifier: String
+    var fill = TILColor.bgSurface
+    var fillsWidth = false
     let action: () -> Void
 
     var body: some View {
@@ -73,8 +80,8 @@ struct ChoiceButton: View {
                 .font(TILFont.subheadEmphasized)
                 .foregroundStyle(TILColor.textPrimary)
                 .padding(.horizontal, TILSpace.s14)
-                .frame(minWidth: 44, minHeight: 36)
-                .background(TILColor.bgSurface, in: RoundedRectangle(cornerRadius: TILRadius.md, style: .continuous))
+                .frame(minWidth: 44, maxWidth: fillsWidth ? .infinity : nil, minHeight: fillsWidth ? 44 : 36)
+                .background(fill, in: RoundedRectangle(cornerRadius: TILRadius.md, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: TILRadius.md, style: .continuous).strokeBorder(TILColor.borderHairline))
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -84,10 +91,12 @@ struct ChoiceButton: View {
     }
 }
 
-/// A finished step collapsed to one line: accent check and the answer.
+/// A finished step collapsed to one line: accent check and the answer, optionally ending in a bold part
+/// ("Yesterday's promise: **Kept**").
 struct AnsweredRow: View {
     let color: Color
     let text: String
+    var emphasis: String?
     var identifier: String?
     @ScaledMetric(relativeTo: .subheadline) private var mark: CGFloat = 16
     @Environment(\.dynamicTypeSize) private var dynamicType
@@ -101,7 +110,7 @@ struct AnsweredRow: View {
             .frame(width: mark, height: mark)
             .accessibilityHidden(true)
             // One line keeps the context compact; at accessibility sizes the whole answer wraps instead of truncating.
-            Text(text)
+            line
                 .font(TILFont.subhead)
                 .foregroundStyle(TILColor.textSecondary)
                 .lineLimit(dynamicType.isAccessibilitySize ? nil : 1)
@@ -111,6 +120,11 @@ struct AnsweredRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier ?? "")
+    }
+
+    private var line: Text {
+        guard let emphasis else { return Text(text) }
+        return Text(text) + Text(emphasis).fontWeight(.semibold).foregroundStyle(TILColor.textPrimary)
     }
 }
 
@@ -264,20 +278,6 @@ struct WideButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
-    }
-}
-
-struct StreakPill: View {
-    let days: Int
-
-    var body: some View {
-        Text("\(days)-day streak")
-            .font(TILFont.subheadEmphasized)
-            .foregroundStyle(TILColor.streakText)
-            .padding(.horizontal, TILSpace.s12)
-            .frame(minHeight: 32)
-            .background(TILColor.streakBg, in: Capsule())
-            .accessibilityIdentifier("today.streak")
     }
 }
 

@@ -19,6 +19,9 @@ struct SwipeToDeleteRow<Label: View>: View {
     static var revealWidth: CGFloat { 92 }
     @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 0
+    /// The row's own height. The actions behind it take this height, so a one-line answer isn't padded out to the
+    /// height of the Delete button and its caption.
+    @State private var rowHeight: CGFloat = 0
     @State private var deleting = false
 
     private var swiped: Bool { offset > 1 }
@@ -33,8 +36,10 @@ struct SwipeToDeleteRow<Label: View>: View {
                     row(proxy)
                         .containerRelativeFrame(.horizontal)
                         .id("row")
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                     actions(proxy)
                         .containerRelativeFrame(.horizontal) { length, _ in length * SwipeSnap.trackFraction }
+                        .frame(height: rowHeight)
                 }
                 .background(GeometryReader { geometry in
                     Color.clear
@@ -77,7 +82,8 @@ struct SwipeToDeleteRow<Label: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, TILSpace.s16)
                 .padding(.vertical, TILSpace.s10)
-                .background(swiped ? TILColor.ringTrack : TILColor.bgSurface,
+                // At rest the card behind shows through, so a row never needs its card to clip it.
+                .background(swiped ? TILColor.ringTrack : Color.clear,
                             in: UnevenRoundedRectangle(bottomTrailingRadius: swiped ? 24 : 0, topTrailingRadius: swiped ? 24 : 0, style: .continuous))
                 .contentShape(Rectangle())
         }
@@ -96,8 +102,13 @@ struct SwipeToDeleteRow<Label: View>: View {
     }
 
     /// Behind the row: a round Delete button after a short swipe, stretching into a capsule that follows the finger.
+    /// Both fit the row's height; the "Delete" caption under the button shows only where a row has room for it.
     private func actions(_ proxy: ScrollViewProxy) -> some View {
         let stretched = offset > Self.revealWidth + 8
+        // A labelled answer (about 57 pt) keeps the caption; a one-line answer on Today gets the button alone.
+        let showsCaption = rowHeight >= 52
+        let circle = showsCaption ? min(40, rowHeight - 20) : min(40, max(28, rowHeight - 4))
+        let capsule = min(50, max(32, rowHeight - 4))
         return ZStack(alignment: .leading) {
             TILColor.bgSurface
             Button(action: onDelete) {
@@ -108,16 +119,18 @@ struct SwipeToDeleteRow<Label: View>: View {
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, TILSpace.s16)
-                    .frame(width: max(50, offset - 28), height: 50, alignment: .leading)
+                    .frame(width: max(capsule, offset - 28), height: capsule, alignment: .leading)
                     .background(TILColor.accentDestructive, in: Capsule())
                 } else {
                     VStack(spacing: 2) {
                         Image(systemName: "trash")
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
+                            .frame(width: circle, height: circle)
                             .background(TILColor.accentDestructive, in: Circle())
-                        Text("Delete").font(TILFont.caption).foregroundStyle(TILColor.textSecondary)
+                        if showsCaption {
+                            Text("Delete").font(TILFont.caption).foregroundStyle(TILColor.textSecondary)
+                        }
                     }
                     .frame(width: Self.revealWidth)
                 }

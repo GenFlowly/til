@@ -4,7 +4,7 @@ final class CalendarUITests: TILUITestCase {
     /// E11
     func testPinnedPatternsAndScrollingMonths() {
         launch(seed: "partial")
-        XCTAssertEqual(element("today.streak").label, "12-day streak")
+        XCTAssertEqual(element("today.week").value as? String, "6 of 7 complete")
         tab("Calendar").tap()
         XCTAssertTrue(app.staticTexts["calendar.title"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["calendar.streaks"].label, "12-day streak · longest 21")
@@ -37,7 +37,7 @@ final class CalendarUITests: TILUITestCase {
 
     func testSavingOnTodayShowsUpInTheCalendar() {
         launch(seed: "partial")
-        app.buttons["day.add.tomorrow"].tap()
+        app.buttons["today.write"].tap()
         waitForFocus(field("trigger"))
         // One field at a time: a Return typed before focus has moved on is lost.
         app.typeText("lunch ends\n")

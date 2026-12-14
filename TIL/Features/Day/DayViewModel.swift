@@ -39,13 +39,37 @@ final class DayViewModel {
         let previous: DayEntry
     }
 
+    /// One of the last seven days in Today's header.
+    struct WeekDay: Identifiable, Hashable {
+        enum State: Hashable {
+            /// All three sections written.
+            case complete
+            /// A past day that wasn't completed: a miss, not a reset.
+            case missed
+            /// Today, still open.
+            case open
+        }
+
+        let day: DayKey
+        let state: State
+        var id: DayKey { day }
+    }
+
+    /// Today's one next action: the Write row's words and the step it opens.
+    struct WritePrompt: Equatable {
+        let title: String
+        let detail: String
+        let start: EntrySection
+    }
+
     private let journal: Journal
     /// The Today tab follows the clock across midnight; a day opened from the calendar stays put.
     let followsToday: Bool
     private(set) var day: DayKey
     private(set) var entry: DayEntry
     private(set) var yesterdaysPromise: TomorrowPromise?
-    private(set) var streak = 0
+    /// Complete days, for the week in Today's header.
+    private(set) var completeDays: Set<DayKey> = []
     private(set) var undo: Undo?
     private(set) var errorMessage: String?
 
@@ -65,9 +89,10 @@ final class DayViewModel {
     /// Yesterday's promise is checked on today's page until answered.
     var asksPromiseCheck: Bool { isToday && yesterdaysPromise != nil && entry.promiseCheck == nil }
 
-    var promiseCheckLine: String? {
-        guard isToday, yesterdaysPromise != nil, let check = entry.promiseCheck else { return nil }
-        return "Yesterday\u{2019}s promise · \(check.summary)"
+    /// How yesterday's promise went, once answered on today's page.
+    var answeredPromiseCheck: PromiseCheck? {
+        guard isToday, yesterdaysPromise != nil else { return nil }
+        return entry.promiseCheck
     }
 
     /// A past day with nothing written: shown as missed, never fillable.
@@ -78,11 +103,67 @@ final class DayViewModel {
         do {
             entry = try await journal.entry(for: day)
             yesterdaysPromise = isToday ? try await journal.yesterdaysPromise(before: day) : nil
-            streak = try await journal.streaks().current(today: journal.today)
+            completeDays = try await journal.streaks().completeDays
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    // MARK: Today
+
+    /// The seven days ending on this day, oldest first. This day's own state follows its entry as it is edited.
+    var week: [WeekDay] {
+        (0..<7).map { offset in
+            let date = day.adding(days: offset - 6)
+            if date == day { return WeekDay(day: date, state: entry.isComplete ? .complete : .open) }
+            return WeekDay(day: date, state: completeDays.contains(date) ? .complete : .missed)
+        }
+    }
+
+    /// "6 of 7 complete", for VoiceOver and tests.
+    var weekSummary: String {
+        "\(week.filter { $0.state == .complete }.count) of \(week.count) complete"
+    }
+
+    /// The one next action on Today, until all three sections are written. Opens the flow at the first section
+    /// with nothing in it.
+    func writePrompt(timeboxMinutes: Int) -> WritePrompt? {
+        guard followsToday, canAdd, !entry.isComplete else { return nil }
+        let locale = journal.calendar.locale ?? .current
+        let total = EntrySection.allCases.count
+        let start = EntrySection.allCases.first { !entry.filledSections.contains($0) } ?? .accomplished
+        let written = entry.filledSections.count
+        if written == 0 {
+            let questions = "\(NumberWords.capitalized(total, locale: locale)) questions"
+            let detail: String
+            switch timeboxMinutes {
+            case ..<1: detail = questions
+            case 1: detail = "\(questions), about one minute"
+            default: detail = "\(questions), about \(NumberWords.spelled(timeboxMinutes, locale: locale)) minutes"
+            }
+            return WritePrompt(title: asksPromiseCheck ? "Then write today" : "Write today", detail: detail, start: start)
+        }
+        let left = total - written
+        let detail = left == 1 ? "One question left" : "\(NumberWords.capitalized(left, locale: locale)) questions left"
+        return WritePrompt(title: "Finish today", detail: detail, start: start)
+    }
+
+    /// Sections with something written, in the order they are asked.
+    var writtenSections: [EntrySection] {
+        EntrySection.allCases.filter { !rows(in: $0).isEmpty }
+    }
+
+    /// Under Today's answers: how to change them, and "Noted." once the day is complete.
+    var todayFootnote: String? {
+        guard !writtenSections.isEmpty else { return nil }
+        return entry.isComplete ? "Noted. Tap a line to change it." : "Tap a line to change it."
+    }
+
+    /// An answer as Today shows it, without its field label: "Done when" reads as a sentence.
+    func todayText(for row: Row) -> String {
+        if row.kind == .field(.doneWhen) { return TomorrowPromise.doneWhenSentence(for: row.value) ?? row.value }
+        return row.value
     }
 
     func rows(in section: EntrySection) -> [Row] {

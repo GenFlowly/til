@@ -132,6 +132,8 @@ class TILUITestCase: XCTestCase {
             print("\(screen): audit findings did not repeat, treated as stale geometry:\n" + first.joined(separator: "\n"))
             return
         }
+        // The screen as the audit saw it, next to the finding.
+        screenshot("audit-failed-\(screen)")
         XCTFail("\(screen) accessibility issues:\n" + second.joined(separator: "\n"), file: file, line: line)
     }
 

@@ -24,7 +24,7 @@ final class SettingsUITests: TILUITestCase {
         app.buttons["settings.done"].tap()
 
         tab("Today").tap()
-        app.buttons["day.add.tomorrow"].tap()
+        app.buttons["today.write"].tap()
         waitFor(element("flow.timer"), "value == '3:00'")
         dismissSheet()
 
@@ -44,7 +44,7 @@ final class SettingsUITests: TILUITestCase {
         app.buttons["Off"].tap()
         app.buttons["settings.done"].tap()
         tab("Today").tap()
-        app.buttons["day.add.tomorrow"].tap()
+        app.buttons["today.write"].tap()
         waitForFocus(field("trigger"))
         XCTAssertFalse(element("flow.timer").exists)
     }

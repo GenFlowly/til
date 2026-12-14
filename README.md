@@ -6,9 +6,9 @@ iOS app for a five-minute daily review, one short answer per question:
 2. **Fell short**: what you intended, the cause (planning, distraction, energy, skill, dependency), and what prevented it. Process, not self.
 3. **Tomorrow's promise**: if [trigger] then I will [action], done when [measurable result].
 
-The app opens straight into the first question on a day with nothing written, checks yesterday's promise (Yes / Partly / No), and keeps a quiet countdown. A day is complete when all three sections have an answer; the calendar shows each day as a three-part ring, streaks, and the month's patterns (days complete, promises kept, top blocker). Saved answers are edited by tapping them and deleted with a swipe, with undo. Settings: appearance (System / Light / Dark), a daily question notification, the timebox length, Markdown export, where entries are kept (iCloud status), and Delete all entries. Entries sync through the person's own iCloud, end-to-end encrypted, so a new or lost phone loses nothing.
+The app opens straight into the first question on a day with nothing written, checks yesterday's promise (Yes / Partly / No), and keeps a quiet countdown. A day is complete when all three sections have an answer. Today shows only the next action: yesterday's check, one Write row that opens the entry flow where the day's writing stopped, the written answers in one card, and the last seven days as dots (a missed day is a ring, not a reset). The calendar shows each day as a three-part ring, streaks, and the month's patterns (days complete, promises kept, top blocker). Saved answers are edited by tapping them and deleted with a swipe, with undo. Settings: appearance (System / Light / Dark), a daily question notification, the timebox length, Markdown export, where entries are kept (iCloud status), and Delete all entries. Entries sync through the person's own iCloud, end-to-end encrypted, so a new or lost phone loses nothing.
 
-Task list, test plan and test report for this version: `docs/v0.2/`.
+Task list, test plan and test report for each version: `docs/v0.2/`, `docs/v0.3/` (iCloud sync), `docs/v0.4/` (a simpler Today).
 
 Design source of truth: the Figma file **TIL** (tokens, components, screens). Colour asset names match the Figma iOS code syntax (`TILColor.bgCanvas` and so on).
 
@@ -21,7 +21,7 @@ xcodebuild -project TIL.xcodeproj -scheme TIL -destination 'platform=iOS Simulat
 ```
 
 - `TILTests` (Swift Testing): models, date maths, streaks, SQLite store and the v1 → v2 → v3 → v4 migrations on real database files, no trace of deleted text on disk, pending-day sync, iCloud sync (merging a day answer by answer, conflicts, deletions from other devices, account changes) against a stand-in engine queue, Journal rules, view models, settings, export, launch options, and WCAG AA contrast of every shipped colour in light and dark.
-- `TILUITests` (XCTest): end-to-end flows on a fresh database and settings suite with a frozen clock (entry flow, promise check, swipe to delete with undo, calendar, settings, iCloud status, delete all, a new iPhone's first download), plus Apple's accessibility audit on every screen in light, dark and the largest accessibility text size. Real iCloud needs a signed-in device and is checked by hand.
+- `TILUITests` (XCTest): end-to-end flows on a fresh database and settings suite with a frozen clock (entry flow, promise check, Today's next action and week, swipe to delete with undo, calendar, settings, iCloud status, delete all, a new iPhone's first download), plus Apple's accessibility audit on every screen in light, dark and the largest accessibility text size. Real iCloud needs a signed-in device and is checked by hand.
 
 ## Architecture
 

@@ -12,12 +12,16 @@ struct TodayScreen: View {
     }
 }
 
-/// One day's answers in three section cards. Tap a row to edit it in place; swipe left to delete (a full swipe deletes
-/// straight away); long press for Copy and Delete. Every delete can be undone for a few seconds.
+/// One day's answers. Tap a row to edit it in place; swipe left to delete (a full swipe deletes straight away); long
+/// press for Copy and Delete. Every delete can be undone for a few seconds.
+///
+/// The Today tab shows only the next action: yesterday's check, one Write row, and the written answers in one card
+/// under their section names. A day opened from the calendar shows every section in its own card, with field labels.
 struct DayScreen: View {
     /// nil: today, following the clock (the Today tab).
     let day: DayKey?
     @Environment(Journal.self) private var journal
+    @Environment(AppSettings.self) private var settings
     @Environment(\.openEntryFlow) private var openEntryFlow
     @Environment(\.dynamicTypeSize) private var dynamicType
     @State private var model: DayViewModel?
@@ -50,35 +54,10 @@ struct DayScreen: View {
                     .padding(.horizontal, TILSpace.s4)
                     .padding(.top, TILSpace.s6)
 
-                if model.asksPromiseCheck, let promise = model.yesterdaysPromise {
-                    PromiseCheckPanel(promise: promise, identifierPrefix: "day") { check in Task { await model.answerPromise(check) } }
-                        .padding(.top, TILSpace.s16)
-                } else if let line = model.promiseCheckLine {
-                    AnsweredRow(color: TILColor.accentNext, text: line, identifier: "day.promiseCheck")
-                        .padding(.horizontal, TILSpace.s4)
-                        .padding(.top, TILSpace.s14)
-                }
-
-                if model.isMissedDay {
-                    VStack(alignment: .leading, spacing: TILSpace.s4) {
-                        Text("Nothing written").font(TILFont.headline).foregroundStyle(TILColor.textPrimary)
-                        Text("Missed days happen. Tomorrow is a fresh one.").font(TILFont.subhead).foregroundStyle(TILColor.textSecondary)
-                    }
-                    .padding(TILSpace.s16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .card()
-                    .padding(.top, TILSpace.s20)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("day.missed")
+                if model.followsToday {
+                    todayContent(model)
                 } else {
-                    ForEach(EntrySection.allCases) { section in
-                        SectionHeaderView(section: section)
-                            .padding(.horizontal, TILSpace.s4)
-                            .padding(.top, TILSpace.s20)
-                            .padding(.bottom, TILSpace.s8)
-                            .accessibilityIdentifier("day.section.\(section.rawValue)")
-                        sectionCard(section, model: model)
-                    }
+                    dayContent(model)
                 }
             }
             .padding(.horizontal, TILSpace.s20)
@@ -113,7 +92,8 @@ struct DayScreen: View {
                         .accessibilityIdentifier("today.date")
                 }
                 if !stacked { Spacer(minLength: TILSpace.s12) }
-                if model.streak > 0 { StreakPill(days: model.streak).padding(.bottom, stacked ? 0 : 3) }
+                WeekStrip(days: model.week, summary: model.weekSummary, alignment: stacked ? .leading : .trailing)
+                    .padding(.bottom, stacked ? 0 : 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
@@ -133,7 +113,97 @@ struct DayScreen: View {
         }
     }
 
-    // MARK: Sections
+    // MARK: Today
+
+    @ViewBuilder
+    private func todayContent(_ model: DayViewModel) -> some View {
+        if model.asksPromiseCheck, let promise = model.yesterdaysPromise {
+            PromiseCheckCard(promise: promise) { check in Task { await model.answerPromise(check) } }
+                .padding(.top, TILSpace.s16)
+        } else if let check = model.answeredPromiseCheck {
+            promiseCheckLine(check)
+        }
+        if let prompt = model.writePrompt(timeboxMinutes: settings.timeboxMinutes) {
+            WriteRow(title: prompt.title, detail: prompt.detail) { openEntryFlow(prompt.start) }
+                .padding(.top, TILSpace.s14)
+        }
+        let sections = model.writtenSections
+        if !sections.isEmpty {
+            answersCard(sections, model: model)
+                .padding(.top, TILSpace.s14)
+        }
+        if let note = model.todayFootnote {
+            Text(note)
+                .font(TILFont.footnote)
+                .foregroundStyle(TILColor.textSecondary)
+                .padding(.horizontal, TILSpace.s4)
+                .padding(.top, TILSpace.s12)
+                .accessibilityIdentifier("today.footnote")
+        }
+    }
+
+    /// Today's answers in one card: each written section's header, then its answers without field labels.
+    private func answersCard(_ sections: [EntrySection], model: DayViewModel) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(sections.enumerated()), id: \.element) { index, section in
+                if index > 0 { Hairline().padding(.leading, TILSpace.s16) }
+                VStack(alignment: .leading, spacing: 0) {
+                    SectionHeaderView(section: section, title: section.shortTitle)
+                        .padding(.horizontal, TILSpace.s16)
+                        .padding(.top, TILSpace.s14)
+                        .padding(.bottom, TILSpace.s2)
+                        .accessibilityIdentifier("day.section.\(section.rawValue)")
+                    ForEach(model.rows(in: section)) { row in
+                        rowView(row, model: model, compact: true)
+                    }
+                }
+                .padding(.bottom, TILSpace.s6)
+            }
+        }
+        // A rounded background rather than a clip: resting rows are transparent and each swipe clips itself, and
+        // clipped section headers read to the accessibility audit as text that may be cut off at larger sizes.
+        .background(TILColor.bgSurface, in: RoundedRectangle(cornerRadius: TILRadius.lg, style: .continuous))
+    }
+
+    private func promiseCheckLine(_ check: PromiseCheck) -> some View {
+        AnsweredRow(color: TILColor.accentNext, text: "Yesterday\u{2019}s promise: ", emphasis: check.summary, identifier: "day.promiseCheck")
+            .padding(.horizontal, TILSpace.s4)
+            .padding(.top, TILSpace.s14)
+    }
+
+    // MARK: A day from the calendar
+
+    @ViewBuilder
+    private func dayContent(_ model: DayViewModel) -> some View {
+        if model.asksPromiseCheck, let promise = model.yesterdaysPromise {
+            PromiseCheckPanel(promise: promise, identifierPrefix: "day") { check in Task { await model.answerPromise(check) } }
+                .padding(.top, TILSpace.s16)
+        } else if let check = model.answeredPromiseCheck {
+            promiseCheckLine(check)
+        }
+
+        if model.isMissedDay {
+            VStack(alignment: .leading, spacing: TILSpace.s4) {
+                Text("Nothing written").font(TILFont.headline).foregroundStyle(TILColor.textPrimary)
+                Text("Missed days happen. Tomorrow is a fresh one.").font(TILFont.subhead).foregroundStyle(TILColor.textSecondary)
+            }
+            .padding(TILSpace.s16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+            .padding(.top, TILSpace.s20)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("day.missed")
+        } else {
+            ForEach(EntrySection.allCases) { section in
+                SectionHeaderView(section: section)
+                    .padding(.horizontal, TILSpace.s4)
+                    .padding(.top, TILSpace.s20)
+                    .padding(.bottom, TILSpace.s8)
+                    .accessibilityIdentifier("day.section.\(section.rawValue)")
+                sectionCard(section, model: model)
+            }
+        }
+    }
 
     private func sectionCard(_ section: EntrySection, model: DayViewModel) -> some View {
         let rows = model.rows(in: section)
@@ -169,8 +239,10 @@ struct DayScreen: View {
         .clipShape(RoundedRectangle(cornerRadius: TILRadius.lg, style: .continuous))
     }
 
+    /// `compact`: Today's card, where the section header names the answer, so the field label is left out on screen.
+    /// VoiceOver still reads it, and the editor still shows it.
     @ViewBuilder
-    private func rowView(_ row: DayViewModel.Row, model: DayViewModel) -> some View {
+    private func rowView(_ row: DayViewModel.Row, model: DayViewModel, compact: Bool = false) -> some View {
         if editing == row.kind {
             editor(row, model: model)
                 .padding(.horizontal, TILSpace.s16)
@@ -183,19 +255,37 @@ struct DayScreen: View {
                 onTap: { beginEdit(row, model: model) },
                 onDelete: { Task { await model.delete(row.kind) } }
             ) {
-                VStack(alignment: .leading, spacing: 3) {
-                    FieldLabel(text: row.label)
-                    if let cause = row.cause {
-                        CauseChip(cause: cause, selected: true)
-                    } else {
-                        Text(row.value)
-                            .font(TILFont.body)
-                            .foregroundStyle(TILColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
+                if compact {
+                    compactAnswer(row, model: model)
+                } else {
+                    VStack(alignment: .leading, spacing: 3) {
+                        FieldLabel(text: row.label)
+                        if let cause = row.cause {
+                            CauseChip(cause: cause, selected: true)
+                        } else {
+                            Text(row.value)
+                                .font(TILFont.body)
+                                .foregroundStyle(TILColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
             }
             .transition(.opacity.combined(with: .move(edge: .leading)))
+        }
+    }
+
+    /// The promise reads in bold, "Done when" as a secondary sentence, the cause as an outlined chip.
+    @ViewBuilder
+    private func compactAnswer(_ row: DayViewModel.Row, model: DayViewModel) -> some View {
+        if let cause = row.cause {
+            CauseChip(cause: cause, selected: true, outlined: true)
+        } else {
+            let doneWhen = row.kind == .field(.doneWhen)
+            Text(model.todayText(for: row))
+                .font(row.kind == .promise ? TILFont.headline : doneWhen ? TILFont.subhead : TILFont.body)
+                .foregroundStyle(doneWhen ? TILColor.textSecondary : TILColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

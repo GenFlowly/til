@@ -165,12 +165,7 @@ final class EntryFlowViewModel {
         switch minutes {
         case ..<1: return "Under a minute"
         case 1: return "One minute"
-        default:
-            let formatter = NumberFormatter()
-            formatter.numberStyle = .spellOut
-            formatter.locale = journal.calendar.locale ?? .current
-            let words = formatter.string(from: NSNumber(value: minutes)) ?? "\(minutes)"
-            return words.prefix(1).uppercased() + words.dropFirst() + " minutes"
+        default: return NumberWords.capitalized(minutes, locale: journal.calendar.locale ?? .current) + " minutes"
         }
     }
 

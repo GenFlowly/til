@@ -94,7 +94,13 @@ struct TomorrowPromise: Hashable, Sendable {
         }
     }
 
-    var doneWhenSentence: String? { doneWhen.isEmpty ? nil : "Done when \(TomorrowPromise.stripped(doneWhen))." }
+    var doneWhenSentence: String? { TomorrowPromise.doneWhenSentence(for: doneWhen) }
+
+    /// "Done when the ticket has a PR by 3pm." for a written result, nil for a blank one.
+    static func doneWhenSentence(for text: String) -> String? {
+        let text = DayEntry.trimmed(text)
+        return text.isEmpty ? nil : "Done when \(stripped(text))."
+    }
 
     /// Drops a trailing full stop so the sentence doesn't end in "..".
     private static func stripped(_ text: String) -> String {

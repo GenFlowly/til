@@ -59,12 +59,13 @@ final class EntryFlowUITests: TILUITestCase {
         app.buttons["saved.close"].tap()
 
         XCTAssertTrue(todayTitle.waitForExistence(timeout: 6))
-        XCTAssertEqual(element("today.streak").label, "1-day streak")
+        XCTAssertEqual(element("today.week").value as? String, "1 of 7 complete")
         XCTAssertEqual(row("outcome").value as? String, "Shipped the sync retry fix")
         XCTAssertEqual(row("cause").value as? String, "planning")
         XCTAssertEqual(row("promise").value as? String, "If standup ends, I will open the hardest ticket first.")
         XCTAssertEqual(row("done_when").value as? String, "the ticket has a PR by 3pm")
-        XCTAssertFalse(app.buttons["day.add.accomplished"].exists, "every question answered, so nothing to add")
+        XCTAssertFalse(app.buttons["today.write"].exists, "every question answered, so nothing left to write")
+        XCTAssertEqual(element("today.footnote").label, "Noted. Tap a line to change it.")
         screenshot("E2-today-complete")
     }
 
@@ -99,14 +100,14 @@ final class EntryFlowUITests: TILUITestCase {
     }
 
     /// E5
-    func testAddRowOpensTheFlowAtThatStep() {
+    func testFinishTodayOpensTheFlowAtTheFirstUnwrittenStep() {
         launch(seed: "partial")
         XCTAssertTrue(todayTitle.exists, "partial day: Today, not the flow")
-        XCTAssertFalse(app.buttons["day.add.accomplished"].exists)
-        let add = app.buttons["day.add.tomorrow"]
-        XCTAssertTrue(add.waitForExistence(timeout: 5))
-        XCTAssertEqual(add.label, "Add tomorrow's promise")
-        add.tap()
+        XCTAssertFalse(app.buttons["day.add.tomorrow"].exists, "one way in, not one per section")
+        let write = app.buttons["today.write"]
+        XCTAssertTrue(write.waitForExistence(timeout: 5))
+        XCTAssertEqual(write.label, "Finish today")
+        write.tap()
         waitFor(element("flow.step"), "label == '3 of 3'")
         waitForFocus(field("trigger"))
         XCTAssertEqual(element("flow.answered.0").label.contains("Shipped the sync retry fix"), true)
@@ -116,6 +117,6 @@ final class EntryFlowUITests: TILUITestCase {
         XCTAssertTrue(app.staticTexts["saved.title"].waitForExistence(timeout: 6))
         XCTAssertEqual(app.staticTexts["saved.detail"].label, "Day 13 kept. Under a minute.", "completing today extends the 12-day streak")
         app.buttons["saved.close"].tap()
-        waitFor(element("today.streak"), "label == '13-day streak'")
+        waitFor(element("today.week"), "value == '7 of 7 complete'")
     }
 }
