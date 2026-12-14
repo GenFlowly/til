@@ -35,7 +35,8 @@ final class AppSettings {
 
     /// Countdown lengths offered in Settings; 0 turns the countdown off.
     static let timeboxOptions = [0, 3, 5, 10]
-    static let defaultTimebox = 5
+    /// Until the person picks a length nothing is saved, so this reaches everyone who never chose one.
+    static let defaultTimebox = 3
     /// 9:00 pm.
     static let defaultQuestionMinutes = 21 * 60
 

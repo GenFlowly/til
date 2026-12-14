@@ -33,7 +33,7 @@ States under test, with the seed that produces each:
   today turns complete once its third section is written; the summary reads "6 of 7 complete"; a new journal is
   "0 of 7 complete"; after midnight the week moves on with the clock.
 - Next action: nothing written with an unanswered promise → "Then write today"; answered or no promise → "Write today";
-  detail follows the timebox (5 → "about five minutes", 3, 10, off → "Three questions"); one or two sections written →
+  detail follows the timebox (3 → "about three minutes", 5, 10, off → "Three questions"); one or two sections written →
   "Finish today" with "Two questions left" / "One question left" and the flow opening at the first unwritten section
   (not always the next one); complete → none; a past day → none.
 - Answered check: none until answered, then the answer; none on a day without a promise.
@@ -48,18 +48,24 @@ States under test, with the seed that produces each:
 - `DayViewModelTests.todayOffersAddRowsAndThePromiseCheck`: no streak number; the week and answered check instead.
   Add rows and "Add more" stay tested for a day opened from Calendar.
 - `DayEntryTests`: `TomorrowPromise.doneWhenSentence(for:)` used by Today and the promise card.
+- `SettingsTests` (T7, default countdown 3 minutes): a new settings store has a 3 minute timebox, and an unknown
+  stored value falls back to 3. Showing the default never saves it, so a person who never chose gets 3, and a stored
+  choice (Off, 3, 5 or 10) is kept. Persistence across launches uses 10, since 3 is now the default.
 
 ## 2. End to end (UI, `TodayUITests`, new)
 
 | ID | Scenario | Seed | Checks |
 |---|---|---|---|
-| E19 | Before writing | streak, no autostart | Week "6 of 7 complete"; promise card with Yes / Partly / No; Write row "Then write today", "Three questions, about five minutes"; no Add rows, section headers or streak pill; Partly → "Yesterday's promise: Partly" and "Write today"; the Write row opens the flow at "1 of 3" without asking the promise again |
+| E19 | Before writing | streak, no autostart | Week "6 of 7 complete"; promise card with Yes / Partly / No; Write row "Then write today", "Three questions, about three minutes"; no Add rows, section headers or streak pill; Partly → "Yesterday's promise: Partly" and "Write today"; the Write row opens the flow at "1 of 3" without asking the promise again |
 | E20 | Partly written | partial | "Finish today", "One question left"; Accomplished and Fell short shown, Tomorrow not; answers keep their values; "Tap a line to change it."; the Write row opens the flow at "3 of 3"; accessibility audit |
 | E21 | Complete | partial, then finish the flow | No Write row; Tomorrow shown with the promise and "Done when"; week "7 of 7 complete"; "Noted. Tap a line to change it." |
 | E22 | Deleting on Today | partial | Full swipe deletes "What prevented it"; swipe Delete on the cause and "Intended" empties Fell short, which disappears, and the Write row says "Two questions left"; Undo brings the last one back |
-| E23 | Timebox reaches the Write row | streak, no autostart | Settings › Timebox Off, Done → Today's Write row says "Three questions"; 10 min → "Three questions, about ten minutes" |
+| E23 | Timebox reaches the Write row | streak, no autostart | "Three questions, about three minutes" by default; Settings › Timebox Off, Done → Today's Write row says "Three questions"; 10 min → "Three questions, about ten minutes" |
 
 ### Changed end-to-end tests
+- E1 (T7): the flow's countdown starts at 3:00 (was 5:00).
+- E12 (T7): Settings shows 3 min by default; choosing 10 min shows 10:00 in the flow and is still chosen after a
+  relaunch. It chose 3 min before, which is now the default and so could not show the choice reaching the flow.
 - E2: Today after the flow shows the week "1 of 7 complete" and no Write row (was the 1-day streak pill and no Add row).
 - E5: "Finish today" opens the flow at step 3 (was the Tomorrow Add row); afterwards the week is "7 of 7 complete".
 - E11: Today's week "6 of 7 complete" (was "12-day streak"); today opened from Calendar still has Add rows.

@@ -50,3 +50,12 @@ Why this shape, from habit research:
 ### T6 Tests and docs `[x]`
 - `TEST_PLAN.md` next to this file; findings in `TEST_REPORT.md`. README describes the new Today.
 - `MARKETING_VERSION` stays 0.3 until the owner starts the next TestFlight version.
+
+### T7 Default countdown 3 minutes `[x]`
+- Why: the App Store listing now promises a three-minute review, so the entry flow counts down from 3:00 unless
+  Settings says otherwise.
+- `AppSettings.defaultTimebox` is 3 (was 5). Settings still offers Off, 3, 5 and 10 minutes.
+- Existing choices kept: the length is saved only when someone picks one. A person who never changed it gets 3 minutes;
+  a person who picked a length, 5 included, keeps it.
+- Tests: `SettingsTests`, E1 (3:00), E12 (10 min now, since 3 is the default), E19 and E23 ("about three minutes").
+  README and `TEST_PLAN.md` say three minutes.

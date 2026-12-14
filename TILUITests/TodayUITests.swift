@@ -21,7 +21,7 @@ final class TodayUITests: TILUITestCase {
         XCTAssertTrue(element("day.promise").label.contains("I will"), "yesterday's promise comes first")
         XCTAssertTrue(writeRow.waitForExistence(timeout: 5))
         XCTAssertEqual(writeRow.label, "Then write today")
-        XCTAssertEqual(writeRow.value as? String, "Three questions, about five minutes")
+        XCTAssertEqual(writeRow.value as? String, "Three questions, about three minutes")
         for section in ["accomplished", "fellShort", "tomorrow"] {
             XCTAssertFalse(app.buttons["day.add.\(section)"].exists, "one Write row instead of an Add row per section")
             XCTAssertFalse(element("day.section.\(section)").exists, "no empty section cards")
@@ -111,7 +111,7 @@ final class TodayUITests: TILUITestCase {
     func testTheTimeboxReachesTheWriteRow() {
         launch(seed: "streak", autostart: false)
         XCTAssertTrue(writeRow.waitForExistence(timeout: 5))
-        XCTAssertEqual(writeRow.value as? String, "Three questions, about five minutes")
+        XCTAssertEqual(writeRow.value as? String, "Three questions, about three minutes", "the default")
         setTimebox("Off")
         waitFor(writeRow, "value == 'Three questions'")
         setTimebox("10 min")

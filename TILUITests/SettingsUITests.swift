@@ -17,22 +17,24 @@ final class SettingsUITests: TILUITestCase {
         waitFor(app.buttons["Dark"], "isSelected == true")
         screenshot("E12-settings-dark")
 
+        XCTAssertEqual(app.buttons["settings.timebox"].value as? String, "3 min", "3 min by default")
+        // Not the default, so the flow can only show it if the choice reached it.
         app.buttons["settings.timebox"].tap()
-        app.buttons["3 min"].tap()
-        waitFor(app.buttons["settings.timebox"], "value CONTAINS '3 min'")
+        app.buttons["10 min"].tap()
+        waitFor(app.buttons["settings.timebox"], "value CONTAINS '10 min'")
         XCTAssertTrue(app.buttons["settings.export"].exists, "there is something to export")
         app.buttons["settings.done"].tap()
 
         tab("Today").tap()
         app.buttons["today.write"].tap()
-        waitFor(element("flow.timer"), "value == '3:00'")
+        waitFor(element("flow.timer"), "value == '10:00'")
         dismissSheet()
 
         app.terminate()
         launch(reset: false)
         openSettings()
         XCTAssertTrue(app.buttons["Dark"].isSelected, "the appearance survives a relaunch")
-        XCTAssertEqual(app.buttons["settings.timebox"].value as? String, "3 min")
+        XCTAssertEqual(app.buttons["settings.timebox"].value as? String, "10 min", "the timebox survives a relaunch")
         app.buttons["System"].tap()
         waitFor(app.buttons["System"], "isSelected == true")
     }

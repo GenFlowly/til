@@ -10,7 +10,7 @@ final class EntryFlowUITests: TILUITestCase {
         waitForFocus(field("outcome"))
         XCTAssertEqual(element("flow.step").label, "1 of 3")
         XCTAssertEqual(nextButton.label, "Next")
-        XCTAssertEqual(element("flow.timer").value as? String, "5:00")
+        XCTAssertEqual(element("flow.timer").value as? String, "3:00", "three minutes unless Settings says otherwise")
         XCTAssertEqual(element("flow.day").label, "Day 1")
         XCTAssertFalse(app.buttons["flow.promise.yes"].exists, "no promise to check on a first day")
         screenshot("E1-flow-first-launch")

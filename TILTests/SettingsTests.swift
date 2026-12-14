@@ -11,28 +11,45 @@ struct SettingsTests {
         #expect(settings.appearance.colorScheme == nil)
         #expect(!settings.dailyQuestionEnabled)
         #expect(settings.dailyQuestionMinutes == 21 * 60)
-        #expect(settings.timeboxMinutes == 5)
+        #expect(settings.timeboxMinutes == 3, "the App Store listing promises a three-minute review")
     }
 
     @Test func choicesPersistAcrossLaunches() {
         let defaults = Fixtures.defaults()
         let first = AppSettings(defaults: defaults, scheduler: FakeScheduler(grants: true))
         first.appearance = .dark
-        first.timeboxMinutes = 3
+        first.timeboxMinutes = 10
         first.dailyQuestionMinutes = 18 * 60 + 30
         let second = AppSettings(defaults: defaults, scheduler: FakeScheduler(grants: true))
         #expect(second.appearance == .dark)
         #expect(second.appearance.colorScheme == .dark)
-        #expect(second.timeboxMinutes == 3)
+        #expect(second.timeboxMinutes == 10)
         #expect(second.dailyQuestionMinutes == 18 * 60 + 30)
     }
 
     @Test func anUnknownTimeboxFallsBackToTheDefault() {
         let defaults = Fixtures.defaults()
         defaults.set(7, forKey: AppSettings.Keys.timeboxMinutes)
-        #expect(AppSettings(defaults: defaults, scheduler: FakeScheduler(grants: true)).timeboxMinutes == 5)
+        #expect(AppSettings(defaults: defaults, scheduler: FakeScheduler(grants: true)).timeboxMinutes == 3)
         #expect(AppSettings.timeboxTitle(0) == "Off")
         #expect(AppSettings.timeboxTitle(10) == "10 min")
+    }
+
+    /// The length is saved only when someone picks one. A new default reaches everyone who never chose, and a choice
+    /// already made stays, including 5, the earlier default.
+    @Test func aNewDefaultReachesOnlyThoseWhoNeverChose() {
+        #expect(AppSettings.timeboxOptions == [0, 3, 5, 10])
+
+        let untouched = Fixtures.defaults()
+        let settings = AppSettings(defaults: untouched, scheduler: FakeScheduler(grants: true))
+        #expect(settings.timeboxMinutes == 3)
+        #expect(untouched.object(forKey: AppSettings.Keys.timeboxMinutes) == nil, "showing the default never saves it")
+
+        for chosen in AppSettings.timeboxOptions {
+            let defaults = Fixtures.defaults()
+            defaults.set(chosen, forKey: AppSettings.Keys.timeboxMinutes)
+            #expect(AppSettings(defaults: defaults, scheduler: FakeScheduler(grants: true)).timeboxMinutes == chosen)
+        }
     }
 
     @Test func dailyQuestionSchedulesWhenAllowed() async {
