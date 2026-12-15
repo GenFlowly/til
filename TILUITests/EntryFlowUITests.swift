@@ -6,7 +6,7 @@ final class EntryFlowUITests: TILUITestCase {
     func testFirstLaunchOpensTheFlowWithTheCursorInTheFirstField() {
         launch()
         XCTAssertTrue(flowQuestion.exists, "a day with nothing written opens the entry flow")
-        XCTAssertEqual(flowQuestion.label, "What did you ship today?")
+        XCTAssertEqual(flowQuestion.label, "What went well today?")
         waitForFocus(field("outcome"))
         XCTAssertEqual(element("flow.step").label, "1 of 3")
         XCTAssertEqual(nextButton.label, "Next")

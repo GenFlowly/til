@@ -139,3 +139,16 @@ Why this shape:
 ### T8 App Store listing in each language `[-]`
 - The listing text in App Store Connect is a separate job from the app's strings; the canvas "App Store" page holds
   the English. Deferred to a release after the translations have been reviewed.
+
+### T9 A first question for everyone `[x]`
+- "What did you ship today?" read as a question for engineers, and the machine translations took "ship" literally
+  (German "verschifft", Hebrew a boat). Step 1 now asks "What went well today?", the first of the "three good things"
+  a well-studied daily reflection asks, and it pairs with step 2's "Where did it fall short?". The Today row is
+  "Add what went well"; the section, in Today, the day view and the export, is "Went well". The reminder's title is
+  the same question.
+- The three keys replace the old ones in the catalog with a translator comment each and hand-written translations
+  in all 32 languages, marked `needs_review` for a native reviewer; the translate job finds nothing missing.
+- E26 found "ما سار جيدًا" clipped in Today's section header: `SectionHeaderView` still spaced every script's
+  letters, which T7 had stopped for `FieldLabel`. The header now draws its name with `FieldLabel`.
+- Figma: the step 1 screens and every section header read "What went well today?" and "WENT WELL"; the Section
+  Header and Add Field Row components' variant is "Went well".

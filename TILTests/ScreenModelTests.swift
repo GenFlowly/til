@@ -213,7 +213,7 @@ struct DayViewModelTests {
         #expect(model.asksPromiseCheck)
         #expect(model.answeredPromiseCheck == nil)
         #expect(EntrySection.allCases.allSatisfy(model.showsAddRow))
-        #expect(model.addLabel(.accomplished) == "Add what you shipped")
+        #expect(model.addLabel(.accomplished) == "Add what went well")
         await model.answerPromise(.yes)
         #expect(!model.asksPromiseCheck)
         #expect(model.answeredPromiseCheck == .yes)

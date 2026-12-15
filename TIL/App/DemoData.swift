@@ -5,7 +5,7 @@ enum DemoData {
     enum Scenario: String, Sendable {
         /// The 12 days before today complete, plus an older 21-day run; today empty. Yesterday made a promise.
         case streak
-        /// `streak`, plus today's Accomplished and Fell short answered and yesterday's promise checked.
+        /// `streak`, plus today's Went well and Fell short answered and yesterday's promise checked.
         case partial
     }
 

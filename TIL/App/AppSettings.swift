@@ -178,7 +178,7 @@ struct NotificationScheduler: DailyQuestionScheduler {
     /// The question as it reads in the language the app is in now.
     static func content() -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
-        content.title = String(app: "What did you ship today?")
+        content.title = String(app: "What went well today?", comment: "First question of the day, at the top of step 1 and in the daily reminder")
         content.body = String(app: "Three short answers. One line each is enough.")
         content.sound = .default
         return content

@@ -13,7 +13,7 @@ enum EntrySection: String, CaseIterable, Identifiable, Sendable, Codable {
 
     var title: String {
         switch self {
-        case .accomplished: String(app: "Accomplished")
+        case .accomplished: String(app: "Went well", comment: "Name of the first section: what went well today. Also a heading in the export")
         case .fellShort: String(app: "Fell short")
         case .tomorrow: String(app: "Tomorrow's promise")
         }
@@ -30,7 +30,7 @@ enum EntrySection: String, CaseIterable, Identifiable, Sendable, Codable {
     /// The question at the top of the step.
     var question: String {
         switch self {
-        case .accomplished: String(app: "What did you ship today?")
+        case .accomplished: String(app: "What went well today?", comment: "First question of the day, at the top of step 1 and in the daily reminder")
         case .fellShort: String(app: "Where did it fall short?")
         case .tomorrow: String(app: "One promise for tomorrow")
         }
@@ -39,7 +39,7 @@ enum EntrySection: String, CaseIterable, Identifiable, Sendable, Codable {
     /// Label of the Today row that opens the entry flow at this step.
     var addLabel: String {
         switch self {
-        case .accomplished: String(app: "Add what you shipped")
+        case .accomplished: String(app: "Add what went well", comment: "Today row that opens step 1, the question \"What went well today?\"")
         case .fellShort: String(app: "Add where it fell short")
         case .tomorrow: String(app: "Add tomorrow's promise")
         }

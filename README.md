@@ -2,7 +2,7 @@
 
 iOS app for a three-minute daily review, one short answer per question:
 
-1. **Accomplished**: the outcome, and what helped.
+1. **Went well**: the outcome, and what helped.
 2. **Fell short**: what you intended, the cause (planning, distraction, energy, skill, dependency), and what prevented it. Process, not self.
 3. **Tomorrow's promise**: if [trigger] then I will [action], done when [measurable result].
 

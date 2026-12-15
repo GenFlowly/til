@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One day's progress: a segment per section, coloured when that section has an answer.
-/// Clockwise from 12 o'clock: Accomplished, Fell short, Tomorrow.
+/// Clockwise from 12 o'clock: Went well, Fell short, Tomorrow.
 struct DayRing: View {
     enum Size {
         case xl, large, medium, cell, small

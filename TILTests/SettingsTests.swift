@@ -140,9 +140,9 @@ struct SettingsTests {
         for _ in 0..<100 where await scheduler.scheduled.count < 3 { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(await scheduler.scheduled.count == 3, "a language change schedules it again too")
 
-        #expect(NotificationScheduler.content().title == "What did you ship today?")
+        #expect(NotificationScheduler.content().title == "What went well today?")
         LanguageOverride.$scoped.withValue("es") {
-            #expect(NotificationScheduler.content().title == "¿Qué has terminado hoy?")
+            #expect(NotificationScheduler.content().title == "¿Qué ha ido bien hoy?")
             #expect(NotificationScheduler.content().body == "Tres respuestas cortas. Una línea cada una basta.")
         }
     }
@@ -169,7 +169,7 @@ struct ExportTests {
         let wednesday = text.range(of: "## Wednesday, December 9, 2026")!
         #expect(friday.lowerBound < wednesday.lowerBound)
         #expect(text.contains("Yesterday\u{2019}s promise: Partly"))
-        #expect(text.contains("### Accomplished\n- Outcome: Shipped the fix\n- What helped: Pairing"))
+        #expect(text.contains("### Went well\n- Outcome: Shipped the fix\n- What helped: Pairing"))
         #expect(text.contains("- Cause: planning"))
         #expect(text.contains("### Tomorrow's promise\n- If standup ends, I will open the hardest ticket first.\n- Done when the ticket has a PR by 3pm."))
         #expect(text.contains("- Learnt: A v0 note"))

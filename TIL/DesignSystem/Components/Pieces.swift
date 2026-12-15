@@ -14,10 +14,7 @@ struct SectionHeaderView: View {
         let name = title ?? section.title
         HStack(spacing: TILSpace.s8) {
             Circle().fill(section.accent).frame(width: dot, height: dot)
-            Text(name.uppercased())
-                .font(TILFont.label)
-                .tracking(0.6)
-                .foregroundStyle(TILColor.textSecondary)
+            FieldLabel(text: name)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
