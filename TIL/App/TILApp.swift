@@ -230,11 +230,13 @@ struct RootView: View {
     }
 
     /// Open the app, cursor already in the first field: no home screen in the way on a day with nothing written.
+    /// While yesterday's promise waits for "Did it happen?", Today comes first: the sheet would cover the check.
     private func openFlowIfNothingWritten() async {
         let today = journal.today
         // On a new iPhone the question waits for iCloud, so it never asks about a day written on the old phone.
         guard autostart, flow == nil, autostartedDay != today, !cloud.isWaitingForDownload, restoredDays == nil else { return }
         guard let entry = try? await journal.entry(for: today), entry.isEmpty else { return }
+        if entry.promiseCheck == nil, (try? await journal.yesterdaysPromise(before: today)) != nil { return }
         autostartedDay = today
         tab = .today
         flow = EntryFlowRequest(day: today, start: .accomplished)

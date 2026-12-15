@@ -82,8 +82,9 @@ final class CloudSyncUITests: TILUITestCase {
         XCTAssertTrue(flowQuestion.waitForExistence(timeout: 5))
     }
 
-    /// E18: when the download finishes, a quiet note says how many days came back, then the daily question opens.
-    func testRestoredDaysAreAnnouncedThenTheQuestionOpens() {
+    /// E18: when the download finishes, a quiet note says how many days came back, then Today asks about the promise
+    /// the restored days hold, before any question opens.
+    func testRestoredDaysAreAnnouncedThenYesterdaysPromiseIsAsked() {
         launch(seed: "streak", extra: ["-til-cloud", "restore"])
         XCTAssertTrue(element("restore.title").waitForExistence(timeout: 3), "the download shows first")
         XCTAssertFalse(flowQuestion.exists)
@@ -91,6 +92,9 @@ final class CloudSyncUITests: TILUITestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 10))
         XCTAssertEqual(note.label, "33 days restored from iCloud")
         screenshot("E18-restored")
-        XCTAssertTrue(flowQuestion.waitForExistence(timeout: 8), "today is still empty, so the question opens next")
+        XCTAssertTrue(element("day.promise").waitForExistence(timeout: 8), "yesterday's promise came back with the days")
+        waitGone(note)
+        sleep(1)
+        XCTAssertFalse(flowQuestion.exists, "the flow would cover yesterday's promise")
     }
 }

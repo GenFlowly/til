@@ -70,15 +70,22 @@ final class EntryFlowUITests: TILUITestCase {
     }
 
     /// E3
-    func testYesterdaysPromiseIsCheckedFirst() {
+    func testYesterdaysPromiseIsCheckedOnTodayBeforeTheFlowOpens() {
         launch(seed: "streak")
-        XCTAssertEqual(element("flow.day").label, "Day 13")
-        XCTAssertTrue(element("flow.promise").label.contains("I will"))
+        XCTAssertTrue(todayTitle.exists, "yesterday's promise is waiting, so the app opens on Today")
+        sleep(1)
+        XCTAssertFalse(flowQuestion.exists, "the flow would cover yesterday's promise")
+        XCTAssertTrue(element("day.promise").label.contains("I will"))
         screenshot("E3-promise-check")
-        app.buttons["flow.promise.partly"].tap()
-        waitGone(app.buttons["flow.promise.partly"])
-        XCTAssertTrue(element("flow.answered.0").label.contains("Yesterday’s promise · Partly"))
+        app.buttons["day.promise.partly"].tap()
+        waitFor(element("day.promiseCheck"), "label == 'Yesterday’s promise: Partly'")
+        app.terminate()
+
+        launch(reset: false)
         waitForFocus(field("outcome"))
+        XCTAssertEqual(element("flow.day").label, "Day 13")
+        XCTAssertTrue(element("flow.answered.0").label.contains("Yesterday’s promise · Partly"))
+        XCTAssertFalse(app.buttons["flow.promise.yes"].exists, "checked on Today, not asked again")
         app.typeText("Closed two reviews")
         nextButton.tap()
         waitFor(element("flow.step"), "label == '2 of 3'")

@@ -152,3 +152,13 @@ Why this shape:
   letters, which T7 had stopped for `FieldLabel`. The header now draws its name with `FieldLabel`.
 - Figma: the step 1 screens and every section header read "What went well today?" and "WENT WELL"; the Section
   Header and Add Field Row components' variant is "Went well".
+
+### T10 Yesterday's promise before the sheet `[x]`
+- The entry flow opened by itself on any day with nothing written, so with yesterday's promise unanswered the sheet
+  covered Today's check card and asked it again inside the flow. It now opens by itself only once the promise is
+  answered, or when there is none to check (a first day, or no promise yesterday); until then the app opens on Today.
+  Answering on Today doesn't push the sheet open; the Write row does, and so does the next launch or return to the app.
+- E3 now checks both sides: streak seed → Today with the card and no flow; Partly, relaunch → the flow opens by
+  itself with "Yesterday’s promise · Partly" and no second check. E13 starts its walk on Today (audited there) and
+  opens the flow from the Write row, so it no longer needs a launch of its own for Today. E18: after "33 days
+  restored", Today asks about the restored promise and the flow stays closed.
