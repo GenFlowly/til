@@ -61,9 +61,6 @@ jobs:
     env:
       LT_IMAGE: libretranslate/libretranslate:v1.6.5
       LT_MODELS: ${{ github.workspace }}/../lt-models
-      # A hosted LibreTranslate, when these secrets are set; otherwise the container below.
-      LIBRETRANSLATE_URL: ${{ secrets.LIBRETRANSLATE_URL }}
-      LIBRETRANSLATE_API_KEY: ${{ secrets.LIBRETRANSLATE_API_KEY }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -75,7 +72,6 @@ jobs:
         run: echo "codes=$(python3 scripts/translate_catalog.py --lt-codes)" >> "$GITHUB_OUTPUT"
 
       - name: Restore translation models
-        if: env.LIBRETRANSLATE_URL == ''
         uses: actions/cache@v4
         with:
           path: ${{ env.LT_MODELS }}
@@ -83,7 +79,6 @@ jobs:
           restore-keys: libretranslate-${{ env.LT_IMAGE }}-
 
       - name: Start LibreTranslate
-        if: env.LIBRETRANSLATE_URL == ''
         run: |
           mkdir -p "$LT_MODELS" && chmod -R a+rwX "$LT_MODELS"
           # Each language's model stays in memory once used; when 32 outgrow the runner the container is killed and,
@@ -97,11 +92,10 @@ jobs:
             sleep 15
           done
           curl -sf http://localhost:5000/languages | python3 -c "import json,sys; print(len(json.load(sys.stdin)), 'languages loaded')"
-          echo "LIBRETRANSLATE_URL=http://localhost:5000" >> "$GITHUB_ENV"
 
       - name: Translate
         id: translate
-        run: python3 scripts/translate_catalog.py TIL/Localizable.xcstrings
+        run: python3 scripts/translate_catalog.py TIL/Localizable.xcstrings --url http://localhost:5000
 
       - name: Commit translations
         id: commit
@@ -120,7 +114,7 @@ jobs:
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Logs
-        if: failure() && env.LIBRETRANSLATE_URL == 'http://localhost:5000'
+        if: failure()
         run: docker logs libretranslate | tail -100
 
   testflight:

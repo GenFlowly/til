@@ -6,7 +6,7 @@ that exists, reviewed or not, is left exactly as it is, so a run after a copy ch
 nothing else. Results are marked `needs_review`, which Xcode shows as unreviewed.
 
     scripts/translate_catalog.py TIL/Localizable.xcstrings --dry-run      # count what is missing, no server needed
-    scripts/translate_catalog.py TIL/Localizable.xcstrings                # translate it (LIBRETRANSLATE_URL)
+    scripts/translate_catalog.py TIL/Localizable.xcstrings                # translate it (LibreTranslate at --url)
     scripts/translate_catalog.py --lt-codes                               # LT_LOAD_ONLY for the server
 
 Reviewed translations in scripts/glossary.json go in first, as `translated`, over any machine translation (never over
@@ -229,17 +229,14 @@ def still_english(translated: str, source: str) -> bool:
 # ---- LibreTranslate ----------------------------------------------------------------------------------------------
 
 class LibreTranslate:
-    def __init__(self, url: str, api_key: str | None = None, batch: int = 40):
+    def __init__(self, url: str, batch: int = 40):
         self.url = url.rstrip("/")
-        self.api_key = api_key
         self.batch = batch
         self.requests = 0
 
     def _call(self, path: str, payload: dict | None = None):
         data = None
         if payload is not None:
-            if self.api_key:
-                payload = dict(payload, api_key=self.api_key)
             data = json.dumps(payload).encode()
         for attempt in range(len(RETRY_WAITS) + 1):
             try:
@@ -382,8 +379,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("catalog", nargs="?", default="TIL/Localizable.xcstrings")
     parser.add_argument("--dry-run", action="store_true", help="count what is missing; contact no server, write nothing")
     parser.add_argument("--only", help="comma-separated catalog codes, such as es,de")
-    parser.add_argument("--url", default=os.environ.get("LIBRETRANSLATE_URL") or "http://localhost:5000")
-    parser.add_argument("--api-key", default=os.environ.get("LIBRETRANSLATE_API_KEY") or None)
+    parser.add_argument("--url", default="http://localhost:5000", help="the local LibreTranslate container")
     parser.add_argument("--lt-codes", action="store_true", help="print LibreTranslate's codes for LT_LOAD_ONLY and stop")
     parser.add_argument("--glossary", default=GLOSSARY, help="reviewed translations to apply first; '' for none")
     args = parser.parse_args(argv)
@@ -422,7 +418,7 @@ def main(argv: list[str] | None = None) -> int:
         output("translated", reviewed if not args.dry_run else 0)
         return 0
 
-    server = LibreTranslate(args.url, args.api_key)
+    server = LibreTranslate(args.url)
     available = server.languages()
     for language in [l for l in todo if LANGUAGES[l] not in available]:
         print(f"::warning::LibreTranslate at {args.url} has no model for {language} ({LANGUAGES[language]}); skipped")

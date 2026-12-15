@@ -107,8 +107,7 @@ Why this shape:
   runs the script, and commits the change to `development` as "chore: translations for N strings" with the workflow's
   token (a push with `GITHUB_TOKEN` starts no second run). `testflight` follows both and checks out the commit
   `translate` produced, or the pushed one when nothing needed translating. A push that changes no copy never starts
-  the container. `LIBRETRANSLATE_URL` and `LIBRETRANSLATE_API_KEY` secrets point the script at a hosted instance
-  instead; without them the container is used.
+  the container. LibreTranslate always runs in that container on the runner; no strings leave it.
 - Xcode: the 32 languages in the project's known regions; `SWIFT_EMIT_LOC_STRINGS` stays on so new strings reach the
   catalog on each build. `ShippedCatalogTests` reads the catalog and fails the unit layer on a translation that lost,
   added or changed a placeholder, or is empty. A key with no translation yet is not a failure (planned as one, but
