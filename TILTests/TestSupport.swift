@@ -53,11 +53,14 @@ enum Fixtures {
         Journal(store: try store ?? SQLiteEntryStore(path: ":memory:"), memory: memory, clock: clock.clock, calendar: calendar)
     }
 
-    static func defaults() -> UserDefaults {
+    static func defaults() -> UserDefaults { settingsStore().defaults }
+
+    /// A fresh settings suite and its domain name, for what is read from the persistent domain (`AppleLanguages`).
+    static func settingsStore() -> (defaults: UserDefaults, domain: String) {
         let suite = "til-tests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
-        return defaults
+        return (defaults, suite)
     }
 }
 

@@ -65,7 +65,7 @@ struct RestoreCard: View {
                 .foregroundStyle(TILColor.textSecondary)
                 .accessibilityIdentifier("restore.detail")
             if isOffline {
-                WideButton(title: String(localized: "Write today’s entry"), identifier: "restore.write", action: writeToday)
+                WideButton(title: String(app: "Write today’s entry"), identifier: "restore.write", action: writeToday)
                     .padding(.top, TILSpace.s4)
             } else {
                 IndeterminateBar()
@@ -84,9 +84,9 @@ struct RestoreCard: View {
 
     static func detail(for restore: CloudSync.Restore) -> String {
         switch restore {
-        case .offline: String(localized: "Your entries will appear here when you’re back online. Nothing is lost.")
-        case .downloading(let days) where days > 0: String(localized: "\(days) days so far", comment: "Days downloaded from iCloud")
-        default: String(localized: "Checking iCloud…")
+        case .offline: String(app: "Your entries will appear here when you’re back online. Nothing is lost.")
+        case .downloading(let days) where days > 0: String(app: "\(days) days so far", comment: "Days downloaded from iCloud")
+        default: String(app: "Checking iCloud…")
         }
     }
 }

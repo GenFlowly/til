@@ -7,9 +7,9 @@ enum Appearance: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .system: String(localized: "System", comment: "Appearance: follow the iPhone's setting")
-        case .light: String(localized: "Light", comment: "Appearance")
-        case .dark: String(localized: "Dark", comment: "Appearance")
+        case .system: String(app: "System", comment: "Appearance: follow the iPhone's setting")
+        case .light: String(app: "Light", comment: "Appearance")
+        case .dark: String(app: "Dark", comment: "Appearance")
         }
     }
 
@@ -31,6 +31,8 @@ final class AppSettings {
         static let dailyQuestionEnabled = "dailyQuestion.enabled"
         static let dailyQuestionMinutes = "dailyQuestion.minutes"
         static let timeboxMinutes = "timebox.minutes"
+        /// iOS's own key: what iOS Settings › Apps › TIL › Language writes, and what the next launch reads.
+        static let appleLanguages = "AppleLanguages"
     }
 
     /// Countdown lengths offered in Settings; 0 turns the countdown off.
@@ -41,11 +43,38 @@ final class AppSettings {
     static let defaultQuestionMinutes = 21 * 60
 
     private let defaults: UserDefaults
+    /// The persistent domain `defaults` writes to, for reading `AppleLanguages` without the launch arguments on top.
+    private let domain: String
     private let scheduler: any DailyQuestionScheduler
+    /// Puts a chosen language in force for the running app. Tests record instead, as the real one is process-wide.
+    private let applyLanguage: (String?) -> Void
 
     var appearance: Appearance {
         didSet { defaults.set(appearance.rawValue, forKey: Keys.appearance) }
     }
+
+    /// The chosen language's code, or nil for System. Kept only as iOS's `AppleLanguages`, the key iOS Settings › Apps
+    /// › TIL › Language writes too, so the two places always agree and the next launch comes up in it by itself. Until
+    /// then `LanguageOverride` makes the running app answer in it; the reminder is rescheduled so it follows too.
+    var language: String? {
+        didSet {
+            if let language {
+                defaults.set([language], forKey: Keys.appleLanguages)
+            } else {
+                defaults.removeObject(forKey: Keys.appleLanguages)
+            }
+            applyLanguage(languageInUse.code)
+            if dailyQuestionEnabled { Task { await scheduler.schedule(minutesAfterMidnight: dailyQuestionMinutes) } }
+        }
+    }
+
+    /// What the app's text is in right now: the choice, or what iOS picks for the iPhone's own languages.
+    var languageInUse: AppLanguage {
+        LanguageCatalog.language(for: language) ?? LanguageCatalog.systemChoice()
+    }
+
+    /// For SwiftUI's `\.locale`: the language in use, with the iPhone's region, calendar and clock.
+    var locale: Locale { .inAppLanguage(languageInUse.code) }
 
     /// Minutes after midnight for the daily question.
     var dailyQuestionMinutes: Int {
@@ -66,14 +95,38 @@ final class AppSettings {
     /// Set when the person turned the question on but notifications are off for the app.
     private(set) var notificationsDenied = false
 
-    init(defaults: UserDefaults = .standard, scheduler: any DailyQuestionScheduler = NotificationScheduler()) {
+    init(defaults: UserDefaults = .standard, domain: String = Bundle.main.bundleIdentifier ?? "com.genflowly.til",
+         scheduler: any DailyQuestionScheduler = NotificationScheduler(),
+         applyLanguage: @escaping (String?) -> Void = LanguageOverride.apply) {
         self.defaults = defaults
+        self.domain = domain
         self.scheduler = scheduler
+        self.applyLanguage = applyLanguage
         appearance = Appearance(rawValue: defaults.string(forKey: Keys.appearance) ?? "") ?? .system
         dailyQuestionEnabled = defaults.bool(forKey: Keys.dailyQuestionEnabled)
         dailyQuestionMinutes = (defaults.object(forKey: Keys.dailyQuestionMinutes) as? Int) ?? AppSettings.defaultQuestionMinutes
         let timebox = (defaults.object(forKey: Keys.timeboxMinutes) as? Int) ?? AppSettings.defaultTimebox
         timeboxMinutes = AppSettings.timeboxOptions.contains(timebox) ? timebox : AppSettings.defaultTimebox
+        // The backing store, not the property: @Observable runs didSet even here, and that would write the store back
+        // (dropping a choice the app can't show) and put the language in force twice.
+        _language = Self.storedLanguage(in: defaults, domain: domain)
+        applyLanguage(languageInUse.code)
+    }
+
+    /// The first entry of the stored `AppleLanguages`, as a shipped code ("es-ES" from iOS Settings reads as "es"); nil
+    /// when nothing is stored or the app ships nothing for it. Read from the persistent domain so a `-AppleLanguages`
+    /// launch argument, which sits on top of every lookup, doesn't count as a choice.
+    static func storedLanguage(in defaults: UserDefaults, domain: String) -> String? {
+        guard let stored = defaults.persistentDomain(forName: domain)?[Keys.appleLanguages] as? [String],
+              let first = stored.first else { return nil }
+        return LanguageCatalog.match(first)?.code
+    }
+
+    /// Schedules the daily question again with today's strings, when it is on. Called on every launch so a reminder
+    /// scheduled in one language arrives in the one the app is in now. Never asks for permission.
+    func refreshDailyQuestion() async {
+        guard dailyQuestionEnabled else { return }
+        await scheduler.schedule(minutesAfterMidnight: dailyQuestionMinutes)
     }
 
     /// Turning the question on asks for notification permission first; if it is refused the switch goes back off.
@@ -104,7 +157,7 @@ final class AppSettings {
     }
 
     static func timeboxTitle(_ minutes: Int) -> String {
-        minutes == 0 ? String(localized: "Off", comment: "Timebox or iCloud switched off") : String(localized: "\(minutes) min", comment: "Timebox length")
+        minutes == 0 ? String(app: "Off", comment: "Timebox or iCloud switched off") : String(app: "\(minutes) min", comment: "Timebox length")
     }
 }
 
@@ -122,11 +175,17 @@ struct NotificationScheduler: DailyQuestionScheduler {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
     }
 
-    func schedule(minutesAfterMidnight minutes: Int) async {
+    /// The question as it reads in the language the app is in now.
+    static func content() -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "What did you ship today?")
-        content.body = String(localized: "Three short answers. One line each is enough.")
+        content.title = String(app: "What did you ship today?")
+        content.body = String(app: "Three short answers. One line each is enough.")
         content.sound = .default
+        return content
+    }
+
+    func schedule(minutesAfterMidnight minutes: Int) async {
+        let content = Self.content()
         var when = DateComponents()
         when.hour = minutes / 60
         when.minute = minutes % 60
@@ -150,6 +209,9 @@ final class AppRouter {
     /// Bumped each time the daily question is tapped; the root view opens the entry flow.
     private(set) var entryFlowRequests = 0
     func requestEntryFlow() { entryFlowRequests += 1 }
+    /// The Settings sheet is presented from the root, above the screens, so a language change can rebuild the screens
+    /// underneath without closing it.
+    var settingsPresented = false
 }
 
 /// Opens the entry flow when the daily question notification is tapped, and shows it as a banner when the app is open.

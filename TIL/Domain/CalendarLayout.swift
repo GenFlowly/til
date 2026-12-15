@@ -31,15 +31,31 @@ enum WeekLayout {
 
     /// Weekday symbols reordered to start on `calendar.firstWeekday`.
     static func symbols(_ calendar: Calendar, short: Bool = true) -> [String] {
-        let all = short ? calendar.veryShortStandaloneWeekdaySymbols : calendar.standaloneWeekdaySymbols
+        // A DateFormatter, because Calendar's own symbols don't follow a locale set after the fact.
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.locale = calendar.inAppLanguage.locale ?? .current
+        let all = short ? formatter.veryShortStandaloneWeekdaySymbols! : formatter.standaloneWeekdaySymbols!
         let start = calendar.firstWeekday - 1
         return Array(all[start...] + all[..<start])
     }
 }
 
+extension Calendar {
+    /// The same calendar in the language chosen in Settings, so month and weekday names follow a switch made while
+    /// the app runs; unchanged when nothing is chosen.
+    var inAppLanguage: Calendar {
+        guard let locale = LanguageOverride.locale else { return self }
+        var calendar = self
+        calendar.locale = locale
+        return calendar
+    }
+}
+
 enum DayFormat {
     private static func style(_ calendar: Calendar) -> Date.FormatStyle {
-        Date.FormatStyle(locale: calendar.locale ?? .current, calendar: calendar, timeZone: calendar.timeZone)
+        let calendar = calendar.inAppLanguage
+        return Date.FormatStyle(locale: calendar.locale ?? .current, calendar: calendar, timeZone: calendar.timeZone)
     }
 
     /// "Friday, December 11"

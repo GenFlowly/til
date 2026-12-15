@@ -88,9 +88,9 @@ struct TomorrowPromise: Hashable, Sendable {
         let action = TomorrowPromise.stripped(self.action)
         let trigger = TomorrowPromise.stripped(self.trigger)
         switch (trigger.isEmpty, action.isEmpty) {
-        case (false, false): return String(localized: "If \(trigger), I will \(action).")
-        case (true, false): return String(localized: "I will \(action).")
-        default: return String(localized: "If \(trigger)\u{2026}", comment: "A promise with a trigger and no action yet")
+        case (false, false): return String(app: "If \(trigger), I will \(action).")
+        case (true, false): return String(app: "I will \(action).")
+        default: return String(app: "If \(trigger)\u{2026}", comment: "A promise with a trigger and no action yet")
         }
     }
 
@@ -99,7 +99,7 @@ struct TomorrowPromise: Hashable, Sendable {
     /// "Done when the ticket has a PR by 3pm." for a written result, nil for a blank one.
     static func doneWhenSentence(for text: String) -> String? {
         let text = DayEntry.trimmed(text)
-        return text.isEmpty ? nil : String(localized: "Done when \(stripped(text)).")
+        return text.isEmpty ? nil : String(app: "Done when \(stripped(text)).")
     }
 
     /// Drops a trailing full stop so the sentence doesn't end in "..".

@@ -3,8 +3,9 @@ import Foundation
 /// Small numbers as words ("five minutes", "Two questions left"), in the language the app's text is shown in, so the
 /// words always match the sentence around them.
 enum NumberWords {
-    /// The language of the app's own strings, which can differ from the region's (English text, German region).
-    static var language: Locale { Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en") }
+    /// The language of the app's own strings, which can differ from the region's (English text, German region): the
+    /// one chosen in Settings while the app runs, else the one it launched in.
+    static var language: Locale { LanguageOverride.locale ?? Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en") }
 
     static func spelled(_ number: Int, locale: Locale = language) -> String {
         let formatter = NumberFormatter()
@@ -24,20 +25,20 @@ enum NumberWords {
 
     /// "Three questions"
     static func questions(_ count: Int) -> String {
-        String(localized: "\(count) \(capitalized(count)) questions",
+        String(app: "\(count) \(capitalized(count)) questions",
                comment: "Shows only %2$@, the number in words at the start of a sentence; %1$lld picks the plural")
     }
 
     /// "Two questions left", "One question left"
     static func questionsLeft(_ count: Int) -> String {
-        String(localized: "\(count) \(capitalized(count)) questions left",
+        String(app: "\(count) \(capitalized(count)) questions left",
                comment: "Shows only %2$@, the number in words at the start of a sentence; %1$lld picks the plural")
     }
 
     /// "five minutes", or "Five minutes" at the start of a sentence.
     static func minutes(_ count: Int, capitalized startsSentence: Bool = false) -> String {
         let words = startsSentence ? capitalized(count) : spelled(count)
-        return String(localized: "\(count) \(words) minutes",
+        return String(app: "\(count) \(words) minutes",
                       comment: "Shows only %2$@, the number in words; %1$lld picks the plural")
     }
 }

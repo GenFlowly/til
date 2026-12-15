@@ -7,15 +7,17 @@ struct CloudStatusRow: View {
     let now: Date
 
     var body: some View {
-        HStack(spacing: TILSpace.s8) {
+        ValueRow {
             Text("iCloud").foregroundStyle(TILColor.textPrimary)
-            Spacer(minLength: TILSpace.s8)
-            Image(systemName: CloudStatusText.symbol(status))
-                .foregroundStyle(status == .off || status == .full ? TILColor.textSecondary : TILColor.accentNext)
-                .accessibilityHidden(true)
-            Text(CloudStatusText.value(status, now: now))
-                .font(TILFont.callout)
-                .foregroundStyle(TILColor.textSecondary)
+        } value: {
+            HStack(spacing: TILSpace.s8) {
+                Image(systemName: CloudStatusText.symbol(status))
+                    .foregroundStyle(status == .off || status == .full ? TILColor.textSecondary : TILColor.accentNext)
+                    .accessibilityHidden(true)
+                Text(CloudStatusText.value(status, now: now))
+                    .font(TILFont.callout)
+                    .foregroundStyle(TILColor.textSecondary)
+            }
         }
         .padding(.horizontal, TILSpace.s16)
         .frame(minHeight: 48)
@@ -28,23 +30,23 @@ struct CloudStatusRow: View {
 enum CloudStatusText {
     static func value(_ status: CloudSync.Status, now: Date) -> String {
         switch status {
-        case .off: return String(localized: "Off", comment: "Timebox or iCloud switched off")
-        case .saving: return String(localized: "Saving…")
-        case .full: return String(localized: "iCloud is full")
-        case .saved(nil): return String(localized: "Saved")
+        case .off: return String(app: "Off", comment: "Timebox or iCloud switched off")
+        case .saving: return String(app: "Saving…")
+        case .full: return String(app: "iCloud is full")
+        case .saved(nil): return String(app: "Saved")
         case .saved(let date?):
-            if now.timeIntervalSince(date) < 60 { return String(localized: "Saved · just now") }
+            if now.timeIntervalSince(date) < 60 { return String(app: "Saved · just now") }
             let relative = RelativeDateTimeFormatter()
             relative.unitsStyle = .short
-            return String(localized: "Saved · \(relative.localizedString(for: date, relativeTo: now))", comment: "%@ is how long ago, such as \"10 min. ago\"")
+            return String(app: "Saved · \(relative.localizedString(for: date, relativeTo: now))", comment: "%@ is how long ago, such as \"10 min. ago\"")
         }
     }
 
     /// Only when entries aren't reaching iCloud, and what to do about it.
     static func footnote(_ status: CloudSync.Status) -> String? {
         switch status {
-        case .off: String(localized: "iCloud is off for TIL, so entries are only on this iPhone. Turn it on in the Settings app › your name › iCloud.")
-        case .full: String(localized: "New entries stay on this iPhone until there’s space in iCloud.")
+        case .off: String(app: "iCloud is off for TIL, so entries are only on this iPhone. Turn it on in the Settings app › your name › iCloud.")
+        case .full: String(app: "New entries stay on this iPhone until there’s space in iCloud.")
         case .saving, .saved: nil
         }
     }
@@ -61,8 +63,8 @@ enum CloudStatusText {
     /// What "Delete all entries" will reach, said before it happens.
     static func deleteMessage(_ status: CloudSync.Status) -> String {
         switch status {
-        case .off: String(localized: "Every day is removed from this iPhone. This can’t be undone. Export first if you want a copy.")
-        case .saving, .saved, .full: String(localized: "Every day is removed from this iPhone and from iCloud, so your other devices lose them too. This can’t be undone. Export first if you want a copy.")
+        case .off: String(app: "Every day is removed from this iPhone. This can’t be undone. Export first if you want a copy.")
+        case .saving, .saved, .full: String(app: "Every day is removed from this iPhone and from iCloud, so your other devices lose them too. This can’t be undone. Export first if you want a copy.")
         }
     }
 }

@@ -73,6 +73,80 @@ struct SettingsTests {
         #expect(await scheduler.scheduled.isEmpty)
     }
 
+    // MARK: Language
+
+    /// The real `LanguageOverride.apply` is process-wide, so these record what the settings would put in force.
+    private final class AppliedLanguages: @unchecked Sendable {
+        var codes: [String?] = []
+    }
+
+    private func settings(_ store: (defaults: UserDefaults, domain: String), scheduler: FakeScheduler = FakeScheduler(grants: true),
+                          applied: AppliedLanguages = AppliedLanguages()) -> AppSettings {
+        AppSettings(defaults: store.defaults, domain: store.domain, scheduler: scheduler) { applied.codes.append($0) }
+    }
+
+    @Test func languageIsKeptAsIOSsOwnSettingSoBothPlacesAgree() {
+        let store = Fixtures.settingsStore()
+        let applied = AppliedLanguages()
+        let settings = settings(store, applied: applied)
+        let system = LanguageCatalog.systemChoice().code
+        #expect(settings.language == nil, "System until chosen")
+        #expect(settings.languageInUse.code == system)
+        #expect(applied.codes == [system], "a launch puts the language in use in force")
+        #expect(settings.locale.language.languageCode?.identifier == system)
+
+        settings.language = "es"
+        #expect(store.defaults.persistentDomain(forName: store.domain)?[AppSettings.Keys.appleLanguages] as? [String] == ["es"])
+        #expect(settings.languageInUse.name == "Español")
+        #expect(settings.locale.language.languageCode?.identifier == "es")
+        #expect(settings.locale.region == Locale.current.region, "the iPhone's region stays")
+        #expect(applied.codes == [system, "es"], "the running app answers in it at once")
+
+        let relaunched = self.settings(store)
+        #expect(relaunched.language == "es")
+
+        settings.language = nil
+        #expect(store.defaults.persistentDomain(forName: store.domain)?[AppSettings.Keys.appleLanguages] == nil)
+        #expect(applied.codes == [system, "es", system], "System puts the iPhone's language in force, not the launch one")
+        #expect(settings.locale.language.languageCode?.identifier == system)
+    }
+
+    @Test func aLanguageChosenInIOSSettingsReadsAsTheShippedOne() {
+        let store = Fixtures.settingsStore()
+        store.defaults.set(["es-ES", "en-US"], forKey: AppSettings.Keys.appleLanguages)
+        #expect(settings(store).language == "es")
+
+        store.defaults.set(["hr-HR"], forKey: AppSettings.Keys.appleLanguages)
+        let unknown = settings(store)
+        #expect(unknown.language == nil, "a language the app doesn't ship reads as System")
+        #expect(store.defaults.persistentDomain(forName: store.domain)?[AppSettings.Keys.appleLanguages] as? [String] == ["hr-HR"],
+                "and is left alone")
+    }
+
+    @Test func theReminderFollowsTheLanguage() async {
+        let scheduler = FakeScheduler(grants: true)
+        let settings = settings(Fixtures.settingsStore(), scheduler: scheduler)
+        await settings.refreshDailyQuestion()
+        #expect(await scheduler.scheduled.isEmpty, "off: nothing to refresh, and no permission asked")
+        #expect(await scheduler.requests == 0)
+
+        await settings.setDailyQuestion(true)
+        await settings.refreshDailyQuestion()
+        #expect(await scheduler.scheduled == [21 * 60, 21 * 60], "on: a launch schedules it again")
+        #expect(await scheduler.requests == 1)
+
+        settings.language = "es"
+        // The reschedule runs in its own task.
+        for _ in 0..<100 where await scheduler.scheduled.count < 3 { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(await scheduler.scheduled.count == 3, "a language change schedules it again too")
+
+        #expect(NotificationScheduler.content().title == "What did you ship today?")
+        LanguageOverride.$scoped.withValue("es") {
+            #expect(NotificationScheduler.content().title == "¿Qué has terminado hoy?")
+            #expect(NotificationScheduler.content().body == "Tres respuestas cortas. Una línea cada una basta.")
+        }
+    }
+
     @Test func questionTimeRoundTripsThroughTheTimePicker() {
         let settings = AppSettings(defaults: Fixtures.defaults(), scheduler: FakeScheduler(grants: true))
         let picked = Fixtures.calendar.date(bySettingHour: 7, minute: 45, second: 0, of: Fixtures.now)!

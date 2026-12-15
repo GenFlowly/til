@@ -3,10 +3,10 @@ import SwiftUI
 /// Months newest first under a pinned strip of this month's patterns. Tap a day to open it.
 struct CalendarScreen: View {
     @Environment(Journal.self) private var journal
+    @Environment(AppRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var dynamicType
     @State private var model: CalendarViewModel?
     @State private var path: [DayKey] = []
-    @State private var showSettings = false
     @State private var scrollToTop = 0
 
     var body: some View {
@@ -22,7 +22,6 @@ struct CalendarScreen: View {
             if model == nil { model = CalendarViewModel(journal: journal) }
             await model?.load()
         }
-        .sheet(isPresented: $showSettings) { SettingsScreen() }
     }
 
     private func content(_ model: CalendarViewModel) -> some View {
@@ -86,7 +85,7 @@ struct CalendarScreen: View {
                 .buttonStyle(.plain)
                 .accessibilityHint("Scrolls to this month")
                 .accessibilityIdentifier("calendar.today")
-                Button { showSettings = true } label: {
+                Button { router.settingsPresented = true } label: {
                     Image(systemName: "gearshape")
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(TILColor.textPrimary)
@@ -152,14 +151,17 @@ private struct PatternStatView: View {
                 }
             }
             .frame(height: 3)
-            Text(stat.label).font(TILFont.caption).foregroundStyle(TILColor.textSecondary).lineLimit(2)
+            // As many lines as the language needs: a third of the width fits "Promises kept" on one line but
+            // "Gehaltene Versprechen" on two, and one more at larger sizes. The strip grows with it.
+            Text(stat.label).font(TILFont.caption).foregroundStyle(TILColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, TILSpace.s12)
         .padding(.vertical, 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(stat.label)
-        .accessibilityValue(stat.of.isEmpty ? stat.value : String(localized: "\(stat.value) of \(String(stat.of.dropFirst(2)))", comment: "Such as \"10 of 11\""))
+        .accessibilityValue(stat.of.isEmpty ? stat.value : String(app: "\(stat.value) of \(String(stat.of.dropFirst(2)))", comment: "Such as \"10 of 11\""))
         .accessibilityIdentifier("calendar.stat.\(stat.id)")
     }
 }
@@ -221,7 +223,7 @@ private struct MonthView: View {
 }
 
 private func dayValue(_ cell: CalendarCell) -> String {
-    cell.isFuture ? String(localized: "Upcoming") : cell.filled.count == 3 ? String(localized: "Complete") : String(localized: "\(cell.filled.count) of 3")
+    cell.isFuture ? String(app: "Upcoming") : cell.filled.count == 3 ? String(app: "Complete") : String(app: "\(cell.filled.count) of 3")
 }
 
 private struct DayCell: View {
@@ -248,7 +250,7 @@ private struct DayCell: View {
         .buttonStyle(CellButtonStyle())
         .disabled(cell.isFuture)
         .accessibilityShowsLargeContentViewer { Text(DayFormat.long(cell.day, calendar: journal.calendar)) }
-        .accessibilityLabel(cell.isToday ? String(localized: "Today, \(DayFormat.long(cell.day, calendar: journal.calendar))") : DayFormat.long(cell.day, calendar: journal.calendar))
+        .accessibilityLabel(cell.isToday ? String(app: "Today, \(DayFormat.long(cell.day, calendar: journal.calendar))") : DayFormat.long(cell.day, calendar: journal.calendar))
         .accessibilityValue(dayValue(cell))
         .accessibilityIdentifier("calendar.day.\(cell.day)")
     }
@@ -264,7 +266,7 @@ private struct DayListRow: View {
             HStack(spacing: TILSpace.s12) {
                 DayRing(filled: cell.filled, size: .small)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(cell.isToday ? String(localized: "Today") : DayFormat.medium(cell.day, calendar: journal.calendar))
+                    Text(cell.isToday ? String(app: "Today") : DayFormat.medium(cell.day, calendar: journal.calendar))
                         .font(TILFont.body)
                         .foregroundStyle(TILColor.textPrimary)
                     Text(dayValue(cell)).font(TILFont.subhead).foregroundStyle(TILColor.textSecondary)

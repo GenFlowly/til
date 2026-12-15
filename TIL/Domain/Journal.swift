@@ -13,8 +13,8 @@ enum JournalError: Error, Equatable, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .futureDay: String(localized: "That day hasn't happened yet.")
-        case .lockedDay: String(localized: "Past days can be corrected, not filled in.")
+        case .futureDay: String(app: "That day hasn't happened yet.")
+        case .lockedDay: String(app: "Past days can be corrected, not filled in.")
         }
     }
 }

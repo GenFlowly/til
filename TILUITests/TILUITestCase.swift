@@ -9,12 +9,17 @@ class TILUITestCase: XCTestCase {
     lazy var defaultsSuite = "uitest-\(UUID().uuidString)"
 
     /// Launches and waits for the first screen: the entry flow when it opens by itself, otherwise Today.
-    func launch(seed: String? = nil, appearance: String? = nil, reset: Bool = true, autostart: Bool = true, extra: [String] = []) {
+    /// `language` stands in for the iPhone's language; nil passes none, so the app launches as the simulator is set
+    /// and reads any language it chose for itself.
+    func launch(seed: String? = nil, appearance: String? = nil, reset: Bool = true, autostart: Bool = true,
+                language: String? = "en", extra: [String] = []) {
         continueAfterFailure = false
         app = XCUIApplication()
         var arguments = ["-til-db", databaseName, "-til-defaults", defaultsSuite,
-                         "-til-now", "2026-12-11T20:30:00-08:00", "-til-timezone", "America/Los_Angeles",
-                         "-AppleLocale", "en_US", "-AppleLanguages", "(en)"]
+                         "-til-now", "2026-12-11T20:30:00-08:00", "-til-timezone", "America/Los_Angeles"]
+        if let language {
+            arguments += ["-AppleLocale", language == "en" ? "en_US" : language, "-AppleLanguages", "(\(language))"]
+        }
         if reset { arguments.append("-til-reset") }
         if let seed { arguments += ["-til-seed", seed] }
         if let appearance { arguments += ["-til-appearance", appearance] }
@@ -122,12 +127,15 @@ class TILUITestCase: XCTestCase {
     /// A finding has to show up twice to count. After the entry flow scrolls a field into view at large text sizes,
     /// the accessibility tree can still place a row where it was before the scroll, and the audit then measures
     /// contrast for text over pixels that belong to something else. Real defects are reported on every pass.
-    func audit(_ screen: String, file: StaticString = #filePath, line: UInt = #line) throws {
+    /// `longWordsHyphenate`: set aside "may be clipped" on text holding a word of 13 letters or more ("Einstellungen").
+    /// The audit predicts such a word won't fit a line at the largest sizes; iOS hyphenates it there instead
+    /// (E26 keeps a screenshot at AX XXXL to show it). Only the German walk passes it.
+    func audit(_ screen: String, longWordsHyphenate: Bool = false, file: StaticString = #filePath, line: UInt = #line) throws {
         waitForStillness()
-        let first = try auditFindings()
+        let first = try auditFindings(longWordsHyphenate: longWordsHyphenate)
         guard !first.isEmpty else { return }
         sleep(2)
-        let second = try auditFindings()
+        let second = try auditFindings(longWordsHyphenate: longWordsHyphenate)
         if second.isEmpty {
             print("\(screen): audit findings did not repeat, treated as stale geometry:\n" + first.joined(separator: "\n"))
             return
@@ -137,7 +145,7 @@ class TILUITestCase: XCTestCase {
         XCTFail("\(screen) accessibility issues:\n" + second.joined(separator: "\n"), file: file, line: line)
     }
 
-    private func auditFindings() throws -> [String] {
+    private func auditFindings(longWordsHyphenate: Bool = false) throws -> [String] {
         let found = IssueLog()
         let tabBarFrame = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame : .zero
         let navBarFrame = app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.frame : .zero
@@ -145,6 +153,8 @@ class TILUITestCase: XCTestCase {
         let tabBarFade = tabBarFrame == .zero ? .zero : tabBarFrame.insetBy(dx: 0, dy: -44)
         let navBarFade = navBarFrame == .zero ? .zero : CGRect(x: navBarFrame.minX, y: navBarFrame.minY, width: navBarFrame.width, height: navBarFrame.height + 44)
         let keyboardFrame = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame : .zero
+        let dayCells = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'calendar.day.'"))
+            .allElementsBoundByIndex.map(\.frame)
         let window = app.windows.firstMatch.frame
         // The entry flow's step bar ("3 of 3 · Done") rides on top of the keyboard, and the step scrolls under it like
         // under the keyboard. How high it sits depends on the keyboard: a fresh simulator shows the prediction row,
@@ -175,6 +185,14 @@ class TILUITestCase: XCTestCase {
             if issue.auditType == .elementDetection, issue.element == nil, tabBarFrame != .zero { return true }
             // 2. System toolbar buttons (Done) keep a fixed size and use the Large Content Viewer instead.
             if issue.auditType == .dynamicType, navBarFrame.contains(frame) { return true }
+            // A long compound word at the largest sizes, when the caller says the screen's text may hyphenate.
+            if longWordsHyphenate, issue.auditType == .textClipped, let label = issue.element?.label,
+               label.split(whereSeparator: { !$0.isLetter }).contains(where: { $0.count >= 13 }) { return true }
+            // 4. A calendar day's number. Its colours are checked as a pair in AccessibilityColorTests (textPrimary and
+            //    textSecondary on bgCanvas); the pixel reading on one thin digit inside a ring is not reliable: in
+            //    Arabic it failed November's "7", plainly dark on cream, run after run.
+            if issue.auditType == .contrast, let label = issue.element?.label, label.count <= 2, label.allSatisfy(\.isNumber),
+               dayCells.contains(where: { $0.contains(frame) }) { return true }
             // 3. The system keyboard and its prediction bar.
             if issue.detailedDescription.contains("TUIPrediction") || issue.detailedDescription.contains("UIKeyboard") { return true }
             if keyboardFrame != .zero, keyboardFrame.contains(frame) { return true }

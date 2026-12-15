@@ -77,6 +77,9 @@ struct LaunchOptions: Equatable {
         }
     }
 
+    /// The persistent domain `makeDefaults()` writes to.
+    var defaultsDomain: String { defaultsSuite ?? Bundle.main.bundleIdentifier ?? "com.genflowly.til" }
+
     /// The settings store, emptied first when the database is being reset.
     func makeDefaults() -> UserDefaults {
         guard let suite = defaultsSuite, let defaults = UserDefaults(suiteName: suite) else { return .standard }

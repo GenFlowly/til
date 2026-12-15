@@ -167,6 +167,8 @@ private struct StepView: View {
                 Text("One promise. Specific beats ambitious.")
                     .font(TILFont.footnote)
                     .foregroundStyle(TILColor.textSecondary)
+                    // Longer in most languages than in English, so it wraps rather than run off the edge.
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, TILSpace.s14)
         }
@@ -272,7 +274,7 @@ struct PromiseCheckPanel: View {
         // spacer; at larger sizes whole buttons wrap onto the next line instead.
         let buttons = stacked ? AnyLayout(FlowLayout(spacing: TILSpace.s8, lineSpacing: TILSpace.s8)) : AnyLayout(HStackLayout(spacing: TILSpace.s8))
         VStack(alignment: .leading, spacing: TILSpace.s10) {
-            PromiseCard(eyebrow: String(localized: "Yesterday you said"), promise: promise, identifier: "\(identifierPrefix).promise")
+            PromiseCard(eyebrow: String(app: "Yesterday you said"), promise: promise, identifier: "\(identifierPrefix).promise")
             row {
                 Text("Did it happen?").font(TILFont.subhead).foregroundStyle(TILColor.textSecondary)
                 if !stacked { Spacer(minLength: TILSpace.s8) }
@@ -314,14 +316,14 @@ private struct SavedView: View {
                         .accessibilityIdentifier("saved.detail")
                     Spacer(minLength: TILSpace.s24)
                     if let promise = model.saved.promise {
-                        PromiseCard(eyebrow: String(localized: "Tomorrow"), promise: promise, identifier: "saved.promise")
+                        PromiseCard(eyebrow: String(app: "Tomorrow"), promise: promise, identifier: "saved.promise")
                         Text("We\u{2019}ll ask how it went tomorrow.")
                             .font(TILFont.footnote)
                             .foregroundStyle(TILColor.textSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.top, TILSpace.s10)
                     }
-                    WideButton(title: String(localized: "Close"), identifier: "saved.close", action: onClose)
+                    WideButton(title: String(app: "Close"), identifier: "saved.close", action: onClose)
                         .padding(.top, TILSpace.s20)
                 }
                 .padding(.horizontal, TILSpace.s24)

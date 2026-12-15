@@ -375,7 +375,7 @@ struct DayScreen: View {
     @ViewBuilder
     private func toast(_ model: DayViewModel) -> some View {
         if let undo = model.undo {
-            ToastView(message: undo.message, actionTitle: String(localized: "Undo")) { Task { await model.undoLastDelete() } }
+            ToastView(message: undo.message, actionTitle: String(app: "Undo")) { Task { await model.undoLastDelete() } }
                 .padding(.horizontal, TILSpace.s24)
                 .padding(.bottom, TILSpace.s8)
                 .transition(.move(edge: .bottom).combined(with: .opacity))

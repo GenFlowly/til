@@ -28,7 +28,7 @@ final class AppBootstrap {
 
     init(options: LaunchOptions) {
         self.options = options
-        settings = AppSettings(defaults: options.makeDefaults())
+        settings = AppSettings(defaults: options.makeDefaults(), domain: options.defaultsDomain)
     }
 
     func start() async {
@@ -80,6 +80,9 @@ struct AppRoot: View {
         }
         .environment(boot.settings)
         .environment(AppRouter.shared)
+        // SwiftUI's own text and formatters follow the chosen language from here; the app's String(app:) follows
+        // through LanguageOverride, which AppSettings puts in force.
+        .environment(\.locale, boot.settings.locale)
         .onAppear { WindowAppearance.apply(boot.colorScheme) }
         .onChange(of: boot.colorScheme) { _, scheme in WindowAppearance.apply(scheme) }
         .task { await boot.start() }
@@ -150,6 +153,7 @@ struct RootView: View {
     let autostart: Bool
     @Environment(Journal.self) private var journal
     @Environment(AppRouter.self) private var router
+    @Environment(AppSettings.self) private var settings
     @Environment(\.scenePhase) private var scenePhase
     @Environment(CloudSync.self) private var cloud
     @State private var tab: Tab = .today
@@ -161,13 +165,19 @@ struct RootView: View {
     @State private var restoredDays: Int?
 
     var body: some View {
-        TabView(selection: $tab) {
-            TodayScreen()
-                .tabItem { Label("Today", systemImage: "sun.min") }
-                .tag(Tab.today)
-            CalendarScreen()
-                .tabItem { Label("Calendar", systemImage: "calendar") }
-                .tag(Tab.calendar)
+        @Bindable var router = router
+        // Every screen is built again in the new language. The sheets hang off the ZStack, which stays, so the
+        // Settings sheet stays open through a switch: attached to the TabView, it closed with the old one.
+        ZStack {
+            TabView(selection: $tab) {
+                TodayScreen()
+                    .tabItem { Label("Today", systemImage: "sun.min") }
+                    .tag(Tab.today)
+                CalendarScreen()
+                    .tabItem { Label("Calendar", systemImage: "calendar") }
+                    .tag(Tab.calendar)
+            }
+            .id(settings.language)
         }
         .tint(TILColor.textPrimary)
         .environment(\.openEntryFlow, OpenEntryFlowAction { section in
@@ -176,8 +186,10 @@ struct RootView: View {
         .sheet(item: $flow) { request in
             EntryFlowScreen(request: request) { flow = nil }
         }
+        .sheet(isPresented: $router.settingsPresented) { SettingsSheet() }
         .task {
             shownDay = journal.today
+            await settings.refreshDailyQuestion()
             await openFlowIfNothingWritten()
         }
         .onChange(of: scenePhase) { _, phase in
@@ -203,7 +215,7 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) {
             if let days = restoredDays {
-                ToastView(message: String(localized: "\(days) days restored from iCloud"), systemImage: "checkmark.icloud")
+                ToastView(message: String(app: "\(days) days restored from iCloud"), systemImage: "checkmark.icloud")
                     .padding(.horizontal, TILSpace.s24)
                     .padding(.bottom, 64)
                     .transition(.move(edge: .bottom).combined(with: .opacity))

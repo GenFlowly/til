@@ -67,13 +67,13 @@ final class EntryFlowViewModel {
 
     var stepLabel: String {
         guard let section else { return "" }
-        return String(localized: "\(section.step) of \(EntrySection.allCases.count)", comment: "Step in the entry flow, such as \"1 of 3\"")
+        return String(app: "\(section.step) of \(EntrySection.allCases.count)", comment: "Step in the entry flow, such as \"1 of 3\"")
     }
 
-    var actionTitle: String { section == .tomorrow ? String(localized: "Done") : String(localized: "Next") }
+    var actionTitle: String { section == .tomorrow ? String(app: "Done") : String(app: "Next") }
 
     /// "Today" for the first two steps, "Tomorrow" for the promise.
-    var eyebrow: String { section == .tomorrow ? String(localized: "Tomorrow") : String(localized: "Today") }
+    var eyebrow: String { section == .tomorrow ? String(app: "Tomorrow") : String(app: "Today") }
 
     /// Yesterday's promise is asked once, at the top of the first step, until it is answered.
     var asksPromiseCheck: Bool { section == .accomplished && yesterdaysPromise != nil && draft.promiseCheck == nil }
@@ -83,7 +83,7 @@ final class EntryFlowViewModel {
         guard let section else { return [] }
         var lines: [(EntrySection?, String)] = []
         if yesterdaysPromise != nil, let check = draft.promiseCheck, section != .tomorrow {
-            lines.append((nil, String(localized: "Yesterday\u{2019}s promise · \(check.summary)", comment: "%@ is Kept, Partly or Not kept")))
+            lines.append((nil, String(app: "Yesterday\u{2019}s promise · \(check.summary)", comment: "%@ is Kept, Partly or Not kept")))
         }
         for earlier in EntrySection.allCases where earlier.step < section.step {
             let summary = draft.summary(of: earlier)
@@ -153,16 +153,16 @@ final class EntryFlowViewModel {
     var savedDetail: String {
         let entry = saved
         if entry.isComplete {
-            return String(localized: "Day \(max(streakAfterSave, 1)) kept. \(durationText).", comment: "%2$@ is how long writing took, such as \"Four minutes\"")
+            return String(app: "Day \(max(streakAfterSave, 1)) kept. \(durationText).", comment: "%2$@ is how long writing took, such as \"Four minutes\"")
         }
         let count = entry.filledSections.count
-        return count == 0 ? String(localized: "Nothing written yet. Come back any time.") : String(localized: "\(count) of 3 today. Add the rest any time.")
+        return count == 0 ? String(app: "Nothing written yet. Come back any time.") : String(app: "\(count) of 3 today. Add the rest any time.")
     }
 
     var durationText: String {
         let seconds = (finishedAt ?? journal.clock.now()).timeIntervalSince(openedAt)
         let minutes = Int(seconds / 60)
-        return minutes < 1 ? String(localized: "Under a minute") : NumberWords.minutes(minutes, capitalized: true)
+        return minutes < 1 ? String(app: "Under a minute") : NumberWords.minutes(minutes, capitalized: true)
     }
 
     // MARK: Timebox

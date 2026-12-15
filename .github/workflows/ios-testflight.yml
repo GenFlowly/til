@@ -4,6 +4,10 @@ name: iOS TestFlight
 # pass, uploads a signed build to TestFlight for internal testers. Markdown-only changes don't count.
 # Start a run by hand from the Actions tab or with `gh workflow run ios-testflight.yml --ref development`.
 # The recipe and the credential names are in fastlane/Fastfile.
+#
+# Before the build, any string without a translation in every App Store language is machine-translated
+# with LibreTranslate (scripts/translate_catalog.py) and committed back to development. A push that adds
+# or changes no copy skips that in seconds: `check` finds nothing missing and LibreTranslate never starts.
 on:
   push:
     branches: [development]
@@ -13,6 +17,7 @@ on:
       - 'TIL.xcodeproj/**'
       - 'Config/**'
       - 'fastlane/**'
+      - 'scripts/**'
       - '!**/*.md'
   workflow_dispatch:
 
@@ -25,8 +30,104 @@ permissions:
   contents: read
 
 jobs:
+  check:
+    name: Missing translations
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.count.outputs.needed }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Translation script tests
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+
+      - name: Count what is missing
+        id: count
+        run: python3 scripts/translate_catalog.py TIL/Localizable.xcstrings --dry-run
+
+  translate:
+    name: Translate new copy
+    needs: check
+    if: needs.check.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    # The first run downloads a model per language; later ones restore them from the cache.
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    env:
+      LT_IMAGE: libretranslate/libretranslate:v1.6.5
+      LT_MODELS: ${{ github.workspace }}/../lt-models
+      # A hosted LibreTranslate, when these secrets are set; otherwise the container below.
+      LIBRETRANSLATE_URL: ${{ secrets.LIBRETRANSLATE_URL }}
+      LIBRETRANSLATE_API_KEY: ${{ secrets.LIBRETRANSLATE_API_KEY }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Languages to load
+        id: languages
+        run: echo "codes=$(python3 scripts/translate_catalog.py --lt-codes)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore translation models
+        if: env.LIBRETRANSLATE_URL == ''
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.LT_MODELS }}
+          key: libretranslate-${{ env.LT_IMAGE }}-${{ steps.languages.outputs.codes }}
+          restore-keys: libretranslate-${{ env.LT_IMAGE }}-
+
+      - name: Start LibreTranslate
+        if: env.LIBRETRANSLATE_URL == ''
+        run: |
+          mkdir -p "$LT_MODELS" && chmod -R a+rwX "$LT_MODELS"
+          # Each language's model stays in memory once used; when 32 outgrow the runner the container is killed and,
+          # with this policy, back in seconds with empty memory. The script retries and resumes.
+          docker run -d --name libretranslate --restart unless-stopped -p 5000:5000 \
+            -e LT_LOAD_ONLY="${{ steps.languages.outputs.codes }}" -e LT_UPDATE_MODELS=true \
+            -v "$LT_MODELS:/home/libretranslate/.local" "$LT_IMAGE"
+          for i in $(seq 1 240); do
+            if curl -sf http://localhost:5000/languages > /dev/null; then echo "Ready after $((i * 15)) s"; break; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' libretranslate)" != "true" ]; then docker logs libretranslate; exit 1; fi
+            sleep 15
+          done
+          curl -sf http://localhost:5000/languages | python3 -c "import json,sys; print(len(json.load(sys.stdin)), 'languages loaded')"
+          echo "LIBRETRANSLATE_URL=http://localhost:5000" >> "$GITHUB_ENV"
+
+      - name: Translate
+        id: translate
+        run: python3 scripts/translate_catalog.py TIL/Localizable.xcstrings
+
+      - name: Commit translations
+        id: commit
+        run: |
+          if git diff --quiet -- TIL/Localizable.xcstrings; then
+            echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add TIL/Localizable.xcstrings
+          git commit -m "chore: translations for ${{ steps.translate.outputs.translated }} strings" \
+                     -m "Machine-translated by LibreTranslate, marked needs_review in the string catalog."
+          # A push made with the workflow's token starts no second run.
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Logs
+        if: failure() && env.LIBRETRANSLATE_URL == 'http://localhost:5000'
+        run: docker logs libretranslate | tail -100
+
   testflight:
     name: TestFlight
+    needs: [check, translate]
+    # Runs when translate was skipped (nothing missing) as well as when it succeeded.
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.translate.result != 'failure' }}
     # Same runner as genai-proxy-service. Set the repository variable IOS_RUNNER (for example
     # macos-latest) if that runner isn't shared with this repository.
     runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
@@ -40,6 +141,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # The commit with the new translations, or the pushed one when nothing needed translating.
+          ref: ${{ needs.translate.outputs.sha || github.sha }}
 
       - name: Toolchain
         run: |

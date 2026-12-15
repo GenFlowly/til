@@ -33,9 +33,13 @@ struct FieldLabel: View {
     var body: some View {
         Text(text.uppercased())
             .font(TILFont.label)
-            .tracking(0.6)
+            // Spaced capitals are a style of scripts with capitals. Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and
+            // Korean have none; spacing breaks Arabic's joined letters and clipped "LAST 7 DAYS" on Today in Arabic.
+            .tracking(hasCapitals ? 0.6 : 0)
             .foregroundStyle(emphasized ? TILColor.textPrimary : TILColor.textSecondary)
     }
+
+    private var hasCapitals: Bool { text.uppercased() != text.lowercased() }
 }
 
 /// A cause for falling short. Selected: tinted fill and accent border. `outlined` drops the fill, for a chip alone on a
@@ -108,11 +112,12 @@ struct AnsweredRow: View {
             }
             .frame(width: mark, height: mark)
             .accessibilityHidden(true)
-            // One line keeps the context compact; at accessibility sizes the whole answer wraps instead of truncating.
+            // Two lines keep the context compact and fit a typical answer whole (one cut off "Shipped the sync retry
+            // fix · Pairing with Mia"); at accessibility sizes the whole answer wraps instead of truncating.
             text
                 .font(TILFont.subhead)
                 .foregroundStyle(TILColor.textSecondary)
-                .lineLimit(dynamicType.isAccessibilitySize ? nil : 1)
+                .lineLimit(dynamicType.isAccessibilitySize ? nil : 2)
                 .truncationMode(.tail)
                 .fixedSize(horizontal: false, vertical: dynamicType.isAccessibilitySize)
             Spacer(minLength: 0)
@@ -198,6 +203,31 @@ struct ProgressDots: View {
     }
 }
 
+/// A label with its value, side by side; at accessibility sizes the value goes under the label, as in iOS Settings.
+/// Side by side, the two split the width and broke short words mid-letter ("iClou d", "3 mi n").
+struct ValueRow<Label: View, Value: View>: View {
+    @ViewBuilder let label: Label
+    @ViewBuilder let value: Value
+    @Environment(\.dynamicTypeSize) private var dynamicType
+
+    var body: some View {
+        if dynamicType.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: TILSpace.s4) {
+                label
+                value
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, TILSpace.s10)
+        } else {
+            HStack {
+                label
+                Spacer(minLength: TILSpace.s8)
+                value
+            }
+        }
+    }
+}
+
 /// Sits on top of the keyboard in the entry flow: where you are, and Next or Done.
 struct StepBar: View {
     let label: String
@@ -208,11 +238,16 @@ struct StepBar: View {
         HStack {
             Text(label).font(TILFont.subhead).foregroundStyle(TILColor.textSecondary).accessibilityIdentifier("flow.step")
             Spacer()
-            Button(actionTitle, action: action)
-                .font(TILFont.headline)
-                .foregroundStyle(TILColor.textPrimary)
-                .frame(minWidth: 44, minHeight: 44)
-                .accessibilityIdentifier("flow.next")
+            // The 44 pt frame is inside the label, so the tap area grows with it. Outside, it grew only the layout:
+            // a short word ("تم", Done in Arabic) left a 17 × 22 pt button.
+            Button(action: action) {
+                Text(actionTitle)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .font(TILFont.headline)
+            .foregroundStyle(TILColor.textPrimary)
+            .accessibilityIdentifier("flow.next")
         }
         .padding(.horizontal, TILSpace.s16)
         .frame(minHeight: 44)
