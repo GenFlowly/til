@@ -69,13 +69,17 @@ jobs:
 
       - name: Languages to load
         id: languages
-        run: echo "codes=$(python3 scripts/translate_catalog.py --lt-codes)" >> "$GITHUB_OUTPUT"
+        run: |
+          codes=$(python3 scripts/translate_catalog.py --lt-codes)
+          echo "codes=$codes" >> "$GITHUB_OUTPUT"
+          # The same list for the cache key, which can't contain commas.
+          echo "key=${codes//,/-}" >> "$GITHUB_OUTPUT"
 
       - name: Restore translation models
         uses: actions/cache@v4
         with:
           path: ${{ env.LT_MODELS }}
-          key: libretranslate-${{ env.LT_IMAGE }}-${{ steps.languages.outputs.codes }}
+          key: libretranslate-${{ env.LT_IMAGE }}-${{ steps.languages.outputs.key }}
           restore-keys: libretranslate-${{ env.LT_IMAGE }}-
 
       - name: Start LibreTranslate
