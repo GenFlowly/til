@@ -5396,6 +5396,17 @@
         }
       }
     },
+    "%lld of %lld complete, %lld partly written" : {
+      "comment" : "Days in the last 7 that are complete, and past days with some but not all sections written, such as \"4 of 7 complete, 1 partly written\"",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld complete, %3$lld partly written"
+          }
+        }
+      }
+    },
     "%lld of 3" : {
       "localizations" : {
         "ar" : {

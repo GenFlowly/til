@@ -41,9 +41,21 @@ struct TodayViewModelTests {
         }
         _ = try await journal.store.save(Fixtures.entry(Fixtures.day("2026-12-08"), [.outcome: "only one section"]), at: Fixtures.now)
         let model = await today(journal)
-        #expect(model.week.map(\.state) == [.missed, .complete, .complete, .missed, .complete, .complete, .open],
-                "a partly written past day counts as missed; the days around it stay complete")
-        #expect(model.weekSummary == "4 of 7 complete")
+        #expect(model.week.map(\.state) == [.missed, .complete, .complete, .partial(sections: 1), .complete, .complete, .open],
+                "an empty past day is missed, a partly written one is partial; the days around them stay complete")
+        #expect(model.weekSummary == "4 of 7 complete, 1 partly written")
+    }
+
+    /// A past day with two of three sections showed the same hollow ring as an empty day, so a week with only a partly
+    /// written day read "0 of 7 complete" and looked untouched. A complete day seven days back is outside the week.
+    @Test func aPartlyWrittenDayIsNotShownAsMissed() async throws {
+        let journal = try Fixtures.journal()
+        _ = try await journal.store.save(Fixtures.complete(Fixtures.day("2026-12-04")), at: Fixtures.now)
+        _ = try await journal.store.save(Fixtures.entry(Fixtures.day("2026-12-06"), [.outcome: "o", .action: "a"]), at: Fixtures.now)
+        let model = await today(journal)
+        #expect(model.week.first?.day == Fixtures.day("2026-12-05"))
+        #expect(model.week.map(\.state) == [.missed, .partial(sections: 2), .missed, .missed, .missed, .missed, .open])
+        #expect(model.weekSummary == "0 of 7 complete, 1 partly written")
     }
 
     @Test func todayFillsInWhenItsThirdSectionIsWritten() async throws {

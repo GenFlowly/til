@@ -2,7 +2,8 @@ import SwiftUI
 
 // Pieces of the Today tab, matching the Figma components in Components › Today.
 
-/// The last seven days in Today's header: a dot per day, oldest first. A miss is a ring, not a reset.
+/// The last seven days in Today's header: a dot per day, oldest first. A miss is a ring, not a reset, and a day
+/// left part-way shows how far it got.
 struct WeekStrip: View {
     let days: [DayViewModel.WeekDay]
     let summary: String
@@ -25,7 +26,8 @@ struct WeekStrip: View {
     }
 }
 
-/// Complete: filled. Missed: a ring in the secondary text colour (3:1 on the canvas). Today: dashed until complete.
+/// Complete: filled. Partly written: an accent ring filled a third per section written, clockwise from 12 o'clock like
+/// the calendar's day ring. Missed: a ring in the secondary text colour (3:1 on the canvas). Today: dashed until complete.
 struct WeekDot: View {
     let state: DayViewModel.WeekDay.State
 
@@ -33,11 +35,31 @@ struct WeekDot: View {
         switch state {
         case .complete:
             Circle().fill(TILColor.accentNext)
+        case .partial(let sections):
+            ZStack {
+                Wedge(fraction: Double(sections) / Double(EntrySection.allCases.count)).fill(TILColor.accentNext)
+                Circle().strokeBorder(TILColor.accentNext, lineWidth: 1.5)
+            }
         case .missed:
             Circle().strokeBorder(TILColor.textSecondary, lineWidth: 1.5)
         case .open:
             Circle().strokeBorder(TILColor.accentNext, style: StrokeStyle(lineWidth: 1.5, dash: [2.4, 2]))
         }
+    }
+}
+
+/// A slice of a circle from 12 o'clock, clockwise: `fraction` of the whole.
+struct Wedge: Shape {
+    var fraction: Double
+
+    func path(in rect: CGRect) -> Path {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        var path = Path()
+        path.move(to: center)
+        path.addArc(center: center, radius: min(rect.width, rect.height) / 2,
+                    startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * fraction), clockwise: false)
+        path.closeSubpath()
+        return path
     }
 }
 

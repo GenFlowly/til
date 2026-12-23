@@ -44,7 +44,9 @@ final class DayViewModel {
         enum State: Hashable {
             /// All three sections written.
             case complete
-            /// A past day that wasn't completed: a miss, not a reset.
+            /// A past day with one or two sections written: shown as far as it got, never as a miss.
+            case partial(sections: Int)
+            /// A past day with nothing written: a miss, not a reset.
             case missed
             /// Today, still open.
             case open
@@ -68,8 +70,8 @@ final class DayViewModel {
     private(set) var day: DayKey
     private(set) var entry: DayEntry
     private(set) var yesterdaysPromise: TomorrowPromise?
-    /// Complete days, for the week in Today's header.
-    private(set) var completeDays: Set<DayKey> = []
+    /// The six days before this one, for the week in Today's header.
+    private(set) var pastWeek: [DayKey: DayEntry] = [:]
     private(set) var undo: Undo?
     private(set) var errorMessage: String?
 
@@ -103,7 +105,7 @@ final class DayViewModel {
         do {
             entry = try await journal.entry(for: day)
             yesterdaysPromise = isToday ? try await journal.yesterdaysPromise(before: day) : nil
-            completeDays = try await journal.streaks().completeDays
+            pastWeek = try await journal.entries(from: day.adding(days: -6), through: day.adding(days: -1))
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -117,13 +119,26 @@ final class DayViewModel {
         (0..<7).map { offset in
             let date = day.adding(days: offset - 6)
             if date == day { return WeekDay(day: date, state: entry.isComplete ? .complete : .open) }
-            return WeekDay(day: date, state: completeDays.contains(date) ? .complete : .missed)
+            let written = pastWeek[date]?.filledSections.count ?? 0
+            let state: WeekDay.State = switch written {
+            case 0: .missed
+            case EntrySection.allCases.count: .complete
+            default: .partial(sections: written)
+            }
+            return WeekDay(day: date, state: state)
         }
     }
 
-    /// "6 of 7 complete", for VoiceOver and tests.
+    /// "6 of 7 complete", and "4 of 7 complete, 1 partly written" when a past day was started but not finished,
+    /// for VoiceOver and tests.
     var weekSummary: String {
-        String(app: "\(week.filter { $0.state == .complete }.count) of \(week.count) complete", comment: "Days complete in the last 7, such as \"6 of 7 complete\"")
+        let complete = week.filter { $0.state == .complete }.count
+        let partial = week.filter { if case .partial = $0.state { true } else { false } }.count
+        guard partial > 0 else {
+            return String(app: "\(complete) of \(week.count) complete", comment: "Days complete in the last 7, such as \"6 of 7 complete\"")
+        }
+        return String(app: "\(complete) of \(week.count) complete, \(partial) partly written",
+                      comment: "Days in the last 7 that are complete, and past days with some but not all sections written, such as \"4 of 7 complete, 1 partly written\"")
     }
 
     /// The one next action on Today, until all three sections are written. Opens the flow at the first section
